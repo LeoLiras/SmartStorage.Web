@@ -35,7 +35,9 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             if (user == null) return null;
 
-            if (!_passwordHasher.Verify(userDto.Password, user.Password))
+            // O inativo recebe a mesma resposta da senha errada, para o login não revelar quais
+            // usuários existem (D-31); a senha é conferida antes, como em qualquer tentativa.
+            if (!_passwordHasher.Verify(userDto.Password, user.Password) || !user.UseActive)
                 return null;
 
             return GenerateToken(user, DateTime.Now.AddHours(_configurations.SessionHours));
@@ -65,6 +67,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             // O revoke zera o RefreshToken: sem a checagem de vazio, um refresh token nulo no corpo
             // conferia com o do banco e renovava a sessão de quem já tinha saído.
             if (user == null ||
+                !user.UseActive ||
                 string.IsNullOrEmpty(token.RefreshToken) ||
                 user.RefreshToken != token.RefreshToken ||
                 user.RefreshTokenExpiryTime is not DateTime sessionEnd ||
