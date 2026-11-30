@@ -1,0 +1,43 @@
+using Microsoft.EntityFrameworkCore;
+using SmartStorage_API.Model.Context;
+
+namespace SmartStorage.Configurations.Config
+{
+    public record UserSessionState(bool Active, Guid SessionStamp);
+
+    public interface IUserSessionStore
+    {
+        Task<UserSessionState> FindAsync(string username, CancellationToken cancellationToken);
+    }
+
+    public class UserSessionStore : IUserSessionStore
+    {
+        #region Propriedades
+
+        private readonly SmartStorageContext _context;
+
+        #endregion
+
+        #region Construtores
+
+        public UserSessionStore(SmartStorageContext context)
+        {
+            _context = context;
+        }
+
+        #endregion
+
+        #region Métodos
+
+        // Roda em toda requisição autenticada dos cinco serviços: só as duas colunas, pelo índice
+        // único do username e sem rastreamento (D-29).
+        public Task<UserSessionState> FindAsync(string username, CancellationToken cancellationToken)
+            => _context.Users
+                .AsNoTracking()
+                .Where(u => u.Username == username)
+                .Select(u => new UserSessionState(u.UseActive, u.UseSessionStamp))
+                .SingleOrDefaultAsync(cancellationToken);
+
+        #endregion
+    }
+}

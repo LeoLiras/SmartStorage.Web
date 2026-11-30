@@ -1,0 +1,134 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
+using SmartStorage.Configurations.Config;
+using SmartStorage.Shared.Auth;
+
+namespace SmartStorage.Configurations.Tests;
+
+/// <summary>
+/// A cada requisição, o usuário do token é conferido no banco: ausente, inativo ou com carimbo
+/// diferente responde 401 mesmo com o token no prazo (RF-46, D-29). O banco é o IUserSessionStore
+/// falso; o resto é o AddAuthConfiguration dos cinco serviços.
+/// </summary>
+public class ChecagemDaSessaoTests : IAsyncLifetime
+{
+    private const string Segredo = "segredo-dos-testes-com-pelo-menos-32-bytes";
+
+    private static readonly Guid Carimbo = Guid.NewGuid();
+
+    private readonly IUserSessionStore _sessoes = Substitute.For<IUserSessionStore>();
+
+    private WebApplication _app;
+
+    private HttpClient _cliente;
+
+    public async Task InitializeAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["TokenConfigurations:Secret"] = Segredo,
+            ["TokenConfigurations:Issuer"] = "Emissor",
+            ["TokenConfigurations:Audience"] = "Publico",
+        });
+        builder.Services.AddAuthConfiguration(builder.Configuration);
+        builder.Services.AddScoped(_ => _sessoes);
+
+        _app = builder.Build();
+        _app.UseAuthentication();
+        _app.UseAuthorization();
+        _app.MapGet("/protegido", () => "ok").RequireAuthorization();
+
+        await _app.StartAsync();
+        _cliente = _app.GetTestClient();
+    }
+
+    public async Task DisposeAsync()
+    {
+        _cliente.Dispose();
+        await _app.DisposeAsync();
+    }
+
+    private static string Token(string carimbo)
+    {
+        var claims = new List<Claim> { new(JwtRegisteredClaimNames.UniqueName, "fulano") };
+        if (carimbo is not null)
+            claims.Add(new Claim(SessionClaims.SessionStamp, carimbo));
+
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity(claims),
+            Issuer = "Emissor",
+            Audience = "Publico",
+            Expires = DateTime.UtcNow.AddMinutes(60),
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Segredo)), SecurityAlgorithms.HmacSha256)
+        });
+    }
+
+    private async Task<HttpStatusCode> Acessar(string carimbo)
+    {
+        using var requisicao = new HttpRequestMessage(HttpMethod.Get, "/protegido");
+        requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(carimbo));
+
+        return (await _cliente.SendAsync(requisicao)).StatusCode;
+    }
+
+    private void NoBanco(UserSessionState sessao)
+        => _sessoes.FindAsync("fulano", Arg.Any<CancellationToken>()).Returns(sessao);
+
+    [Fact]
+    public async Task Usuario_ativo_com_o_carimbo_do_banco_passa()
+    {
+        NoBanco(new UserSessionState(true, Carimbo));
+
+        Assert.Equal(HttpStatusCode.OK, await Acessar(Carimbo.ToString()));
+        await _sessoes.Received(1).FindAsync("fulano", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Usuario_ausente_do_banco_responde_401()
+    {
+        NoBanco(null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await Acessar(Carimbo.ToString()));
+    }
+
+    [Fact]
+    public async Task Usuario_inativo_responde_401()
+    {
+        NoBanco(new UserSessionState(false, Carimbo));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await Acessar(Carimbo.ToString()));
+    }
+
+    [Fact]
+    public async Task Carimbo_diferente_do_banco_responde_401()
+    {
+        NoBanco(new UserSessionState(true, Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await Acessar(Carimbo.ToString()));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("nao-e-um-guid")]
+    public async Task Token_sem_carimbo_valido_responde_401(string carimbo)
+    {
+        NoBanco(new UserSessionState(true, Carimbo));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await Acessar(carimbo));
+    }
+}

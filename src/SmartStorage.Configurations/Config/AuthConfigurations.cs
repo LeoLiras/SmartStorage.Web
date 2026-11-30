@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using SmartStorage.Shared.Auth;
 using System.Text;
@@ -47,7 +48,14 @@ namespace SmartStorage.Configurations.Config
                         IssuerSigningKey = new SymmetricSecurityKey(
                             Encoding.UTF8.GetBytes(tokenConfigurations.Secret))
                     };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = SessionValidation.ValidateAsync
+                };
             });
+
+            services.TryAddScoped<IUserSessionStore, UserSessionStore>();
 
             services.AddAuthorization(auth =>
             {

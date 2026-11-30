@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -25,6 +26,14 @@ public class ApiEmMemoria : WebApplicationFactory<Program>
         builder.UseSetting("TokenConfigurations:Secret", "segredo-dos-testes-com-pelo-menos-32-bytes");
         builder.UseSetting("ConnectionStrings:SqlServerConnection", "Server=nenhum;Database=nenhum");
 
-        builder.ConfigureTestServices(services => services.AddScoped(_ => Usuarios));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddScoped(_ => Usuarios);
+
+            // Sem banco, a checagem da sessão recusaria todo token; ela tem os próprios testes no
+            // SmartStorage.Configurations.Tests, e aqui os tokens montados à mão nem levam carimbo.
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
+                options => options.Events.OnTokenValidated = _ => Task.CompletedTask);
+        });
     }
 }
