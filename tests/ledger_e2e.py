@@ -2271,6 +2271,88 @@ def ct56(ctx):
            % prateleira)
 
 
+_PREFIXO_USUARIO_CT57 = "zz_ensaio_ct57_"
+_SENHA_CT57 = "Ensaio@123"
+
+
+def _apaga_usuarios_do_ct57():
+    """O usuario do CT-57 nunca movimenta estoque, entao a FK do ledger nao impede apaga-lo."""
+    sql("DELETE FROM dbo.[User] WHERE UseUsername LIKE '%s%%'" % _PREFIXO_USUARIO_CT57)
+
+
+def _sessao_do_usuario(usuario_id):
+    linha = sql("SELECT UseActive, UseSessionStamp, ISNULL(UseRefreshToken, '') FROM dbo.[User] WHERE id=%d"
+                % usuario_id)
+    return (linha[0][0] == "1", linha[0][1], linha[0][2]) if linha else None
+
+
+def _entra_com_refresh(username):
+    status, corpo = http("POST", "/api/auth/v1/signin", {"userName": username, "password": _SENHA_CT57})
+    if status != 200 or not isinstance(corpo, dict):
+        return status, None, None
+    return status, corpo["accessToken"], corpo["refreshToken"]
+
+
+def _acessos(token):
+    """Uma rota da AuthenticationAPI e uma da API core: a checagem da sessao vale nos dois servicos."""
+    return (http("GET", "/api/auth/v1/my-account", token=token)[0],
+            http("GET", "/api/storage/shelf/v1", token=token)[0])
+
+
+@caso("CT-57", "Desativar ou excluir o usuario derruba a sessao dele na hora")
+def ct57(ctx):
+    _apaga_usuarios_do_ct57()
+    username = _PREFIXO_USUARIO_CT57 + EXECUCAO
+    try:
+        status, corpo = ctx.api("POST", "/api/auth/v1/create", {
+            "username": username, "password": _SENHA_CT57,
+            "fullname": "%s %s CT57" % (PREFIXO, EXECUCAO), "type": 0})
+        if status != 200:
+            raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
+                       % (status, _mensagem(corpo)))
+        usuario = id_do_usuario(username)
+
+        status, token, refresh = _entra_com_refresh(username)
+        if status != 200:
+            raise Erro("usuario de teste nao entrou (HTTP %s)" % status)
+        R.exige(_acessos(token) == (200, 200), "token novo do usuario ativo foi recusado",
+                "my-account e shelf: %s" % (_acessos(token),))
+        _, carimbo, _ = _sessao_do_usuario(usuario)
+
+        # Desativado: o token ainda no prazo cai na requisicao seguinte, o refresh e o login sao recusados.
+        status, corpo = ctx.api("PATCH", "/api/auth/v1/%d/active" % usuario, {"active": False})
+        R.exige(status == 200, "desativar respondeu HTTP %s" % status, _mensagem(corpo))
+        ativo, carimbo_depois, refresh_no_banco = _sessao_do_usuario(usuario)
+        R.exige(not ativo and carimbo_depois != carimbo and refresh_no_banco == "",
+                "desativar nao gravou inativo, carimbo novo e refresh zerado",
+                "ativo %s, carimbo trocado %s, refresh %r" % (ativo, carimbo_depois != carimbo, refresh_no_banco))
+        R.exige(_acessos(token) == (401, 401), "token do usuario desativado ainda foi aceito",
+                "my-account e shelf: %s" % (_acessos(token),))
+        status, _ = http("POST", "/api/auth/v1/refresh", {"accessToken": token, "refreshToken": refresh})
+        R.exige(status == 401, "refresh do usuario desativado respondeu HTTP %s" % status)
+        R.exige(_entra_com_refresh(username)[0] == 401, "usuario desativado entrou de novo")
+
+        # Reativado: entra de novo e o token novo vale.
+        status, corpo = ctx.api("PATCH", "/api/auth/v1/%d/active" % usuario, {"active": True})
+        R.exige(status == 200, "reativar respondeu HTTP %s" % status, _mensagem(corpo))
+        status, token, _ = _entra_com_refresh(username)
+        R.exige(status == 200, "usuario reativado nao entrou (HTTP %s)" % status)
+        if token:
+            R.exige(_acessos(token) == (200, 200), "token do usuario reativado foi recusado",
+                    "my-account e shelf: %s" % (_acessos(token),))
+
+            # Excluido: a linha some, e a checagem recusa o usuario ausente.
+            status, corpo = ctx.api("DELETE", "/api/auth/v1/%d" % usuario)
+            R.exige(status == 200, "excluir o usuario respondeu HTTP %s" % status, _mensagem(corpo))
+            R.exige(_sessao_do_usuario(usuario) is None, "usuario excluido continua no banco")
+            R.exige(_acessos(token) == (401, 401), "token do usuario excluido ainda foi aceito",
+                    "my-account e shelf: %s" % (_acessos(token),))
+        R.nota("usuario %d: desativado, reativado e excluido, conferido na AuthenticationAPI e na API core"
+               % usuario)
+    finally:
+        _apaga_usuarios_do_ct57()
+
+
 # --------------------------------------------------------------------------- #
 # conferencia final de toda a base
 # --------------------------------------------------------------------------- #
