@@ -40,7 +40,7 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 56 casos, ~9 min
+python tests/ledger_e2e.py              # os 57 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -141,6 +141,14 @@ O roteiro e2e não chama esses endpoints. `InsightsTests` (bUnit) cobre só o la
 `SmartStorage.Shared/Auth/Role.cs` é canônico: `Admin = "Administrador"`, `Client = "Usuario"` — os valores em português, porque três `.razor` (`Home`, `Account`, `EditUser`) comparam contra os literais. Endpoints `[Authorize(Roles = Role.Admin)]` só funcionam se a claim emitida no login usar exatamente essas constantes.
 
 Cadastrar, editar e excluir prateleiras e colaboradores (`POST`, `PUT` e `DELETE` de `shelf` e `employees`) exige administrador; a leitura continua aberta a qualquer usuário logado, porque a alocação e a venda listam prateleiras e colaboradores para o usuário comum.
+
+### Sessão encerrada na hora
+
+O `AddAuthConfiguration` liga um `OnTokenValidated` (`SessionValidation`, em `SmartStorage.Configurations/Config/Session/`) que, **a cada requisição autenticada dos cinco serviços**, lê `UseActive` e `UseSessionStamp` do usuário do token pelo `IUserSessionStore`: uma consulta de uma linha pelo índice único do username, sem cache, porque a sessão precisa cair na hora. Usuário ausente, inativo ou com carimbo diferente da claim `session_stamp` responde 401, mesmo com o token no prazo. Por isso todo serviço que chama `AddAuthConfiguration` precisa também do `AddDatabase`, e o nome da claim vem de `SessionClaims`, o mesmo para quem emite e quem confere.
+
+Quem troca o carimbo: desativar (`PATCH /api/auth/v1/{userId}/active`) e a rota de senha do administrador, que também zeram o refresh token; excluir apaga a linha. Trocar a própria senha pelo `my-account` não troca, para não derrubar a sessão de quem trocou, e a troca de papel vale no próximo refresh. O login e o refresh do inativo respondem 401 igual à senha errada, e ninguém desativa a própria conta. Como usuário que já movimentou estoque não pode ser excluído, desativar é o jeito de tirar o acesso dele.
+
+Token sem `session_stamp` também é recusado: **depois do deploy, todos entram de novo uma vez**, porque os tokens emitidos antes da #33 não têm carimbo. `ChecagemDaSessaoTests` (`SmartStorage.Configurations.Tests`) testa a checagem com um `IUserSessionStore` falso; a `ApiEmMemoria` da AuthenticationAPI a desliga, porque não tem banco e os tokens dos testes não levam carimbo. O CT-57 do roteiro confere a cadeia com o banco real.
 
 ## Banco
 
