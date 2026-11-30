@@ -121,7 +121,42 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             user.Password = _passwordHasher.Hash(data.NewPassword);
 
+            // Quem tinha a senha antiga não continua logado com ela (RF-46).
+            EndSessions(user);
+
             return _repository.Update(user);
+        }
+
+        public User SetActive(long userId, string requesterUsername, UserActiveVO data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+
+            if (data.Active is not bool active)
+                throw new BusinessException("Informe se o usuário fica ativo.");
+
+            var user = _repository.FindById(userId);
+
+            if (user is null)
+                throw new BusinessException("Usuário não encontrado com o ID informado");
+
+            if (!active && user.Username == requesterUsername)
+                throw new BusinessException("Você não pode desativar a própria conta.");
+
+            user.UseActive = active;
+
+            // Reativar não precisa: o usuário inativo já não tem sessão para encerrar.
+            if (!active)
+                EndSessions(user);
+
+            return _repository.Update(user);
+        }
+
+        // O carimbo novo derruba o access token na próxima requisição; sem o refresh token,
+        // a sessão também não renova.
+        private static void EndSessions(User user)
+        {
+            user.UseSessionStamp = Guid.NewGuid();
+            user.RefreshToken = null;
         }
 
         public User UpdateMyAccount(string username, MyAccountUpdateVO data)

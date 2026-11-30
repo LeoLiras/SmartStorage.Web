@@ -78,6 +78,20 @@ public class LeituraDeUsuariosTests : IClassFixture<ApiEmMemoria>
     }
 
     [Fact]
+    public async Task Lista_de_usuarios_traz_se_cada_um_esta_ativo()
+    {
+        var inativo = Usuario(2, "usuario", TipoUsuario.Usuario);
+        inativo.UseActive = false;
+        _api.Usuarios.FindAll().Returns([Usuario(1, "admin", TipoUsuario.Administrador), inativo]);
+        using var cliente = Cliente("admin", Role.Admin);
+
+        var usuarios = JsonDocument.Parse(await cliente.GetStringAsync("/api/auth/v1")).RootElement;
+
+        Assert.True(usuarios[0].GetProperty("active").GetBoolean());
+        Assert.False(usuarios[1].GetProperty("active").GetBoolean());
+    }
+
+    [Fact]
     public async Task Administrador_busca_usuario_por_id_sem_senha_nem_refresh_token()
     {
         using var cliente = Cliente("admin", Role.Admin);

@@ -236,7 +236,7 @@
                 "v1"
               ]
             },
-            "description": "Lista os usuários cadastrados, com id, usuário, nome completo e papel, sem senha nem refresh token. Papel exigido: Administrador."
+            "description": "Lista os usuários cadastrados, com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Papel exigido: Administrador."
           },
           "response": []
         },
@@ -257,7 +257,7 @@
                 "{{userId}}"
               ]
             },
-            "description": "Devolve o usuário do id informado, com id, usuário, nome completo e papel, sem senha nem refresh token. Papel exigido: Administrador."
+            "description": "Devolve o usuário do id informado, com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Papel exigido: Administrador."
           },
           "response": []
         },
@@ -278,7 +278,7 @@
                 "my-account"
               ]
             },
-            "description": "Devolve os dados do usuário logado, identificado pelo token, com id, usuário, nome completo e papel, sem senha nem refresh token. Papel exigido: qualquer usuário autenticado."
+            "description": "Devolve os dados do usuário logado, identificado pelo token, com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Papel exigido: qualquer usuário autenticado."
           },
           "response": []
         },
@@ -304,7 +304,7 @@
                 "my-account"
               ]
             },
-            "description": "Altera o nome completo e, se a senha nova vier preenchida, a senha do usuário logado, identificado pelo token. A senha atual é obrigatória, e errada responde 400 \"A senha atual está incorreta.\". A senha nova segue a regra de senha, e fora dela responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\"; igual à atual responde 400 \"A nova senha precisa ser diferente da atual.\". Username e papel não mudam por aqui. O exemplo mantém o nome do seed e deixa a senha nova vazia, para não mudar a senha do admin. Responde com id, usuário, nome completo e papel, sem senha nem refresh token. Papel exigido: qualquer usuário autenticado.",
+            "description": "Altera o nome completo e, se a senha nova vier preenchida, a senha do usuário logado, identificado pelo token. A senha atual é obrigatória, e errada responde 400 \"A senha atual está incorreta.\". A senha nova segue a regra de senha, e fora dela responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\"; igual à atual responde 400 \"A nova senha precisa ser diferente da atual.\". Username e papel não mudam por aqui. O exemplo mantém o nome do seed e deixa a senha nova vazia, para não mudar a senha do admin. Responde com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Papel exigido: qualquer usuário autenticado.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullName\": \"Administrador do Sistema\",\n  \"currentPassword\": \"admin123\",\n  \"newPassword\": \"\"\n}",
@@ -375,7 +375,7 @@
                 "{{newUserId}}"
               ]
             },
-            "description": "Altera o nome completo e o papel do usuário do id na rota e responde com id, usuário, nome completo e papel, sem senha nem refresh token. Username, senha e refresh token não mudam por aqui, mesmo que venham no corpo. Aponta para o usuário criado pelo exemplo anterior, para não mudar os usuários do seed. Papel exigido: Administrador.",
+            "description": "Altera o nome completo e o papel do usuário do id na rota e responde com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Username, senha e refresh token não mudam por aqui, mesmo que venham no corpo. Aponta para o usuário criado pelo exemplo anterior, para não mudar os usuários do seed. Papel exigido: Administrador.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullName\": \"Usuário de Exemplo Atualizado\",\n  \"type\": 0\n}",
@@ -411,10 +411,46 @@
                 "password"
               ]
             },
-            "description": "Define a senha do usuário do id na rota e responde com id, usuário, nome completo e papel, sem senha nem refresh token. Senha nova vazia responde 400 \"A nova senha é obrigatória.\", fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\", igual à atual responde 400 \"A nova senha precisa ser diferente da atual.\", e o administrador que aponta para o próprio id recebe 400 \"Para alterar a própria senha, use a sua conta.\", porque a própria senha só muda pelo my-account, com a senha atual. Aponta para o usuário criado pelo exemplo \"Criar usuário\", para não mudar as senhas do seed. Papel exigido: Administrador.",
+            "description": "Define a senha do usuário do id na rota e responde com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Senha nova vazia responde 400 \"A nova senha é obrigatória.\", fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\", igual à atual responde 400 \"A nova senha precisa ser diferente da atual.\", e o administrador que aponta para o próprio id recebe 400 \"Para alterar a própria senha, use a sua conta.\", porque a própria senha só muda pelo my-account, com a senha atual. Definir a senha encerra as sessões do usuário: o access token dele recebe 401 na requisição seguinte e o refresh token deixa de valer. Aponta para o usuário criado pelo exemplo \"Criar usuário\", para não mudar as senhas do seed. Papel exigido: Administrador.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"newPassword\": \"NovaSenha@1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ativar ou desativar usuário",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/v1/{{newUserId}}/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "v1",
+                "{{newUserId}}",
+                "active"
+              ]
+            },
+            "description": "Deixa o usuário do id na rota ativo ou inativo, conforme o campo active, e responde com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Desativar encerra as sessões dele: o access token recebe 401 na requisição seguinte e o refresh token deixa de valer; reativar só volta a permitir o login. Corpo sem active responde 400 \"Informe se o usuário fica ativo.\", e o administrador que desativa a própria conta recebe 400 \"Você não pode desativar a própria conta.\". Aponta para o usuário criado pelo exemplo \"Criar usuário\", para não desativar os usuários do seed. Papel exigido: Administrador.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"

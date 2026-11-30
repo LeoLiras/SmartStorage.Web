@@ -84,6 +84,19 @@ public class EdicaoDeUsuarioTests : IClassFixture<ApiEmMemoria>
     }
 
     [Fact]
+    public async Task Trocar_o_papel_nao_troca_o_carimbo()
+    {
+        var carimbo = _maria.UseSessionStamp = Guid.NewGuid();
+        using var cliente = Cliente("admin", Role.Admin);
+
+        var resposta = await cliente.PostAsJsonAsync("/api/auth/v1/update-credentials/3", new { fullName = "Maria Souza", type = 1 });
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.Equal(TipoUsuario.Administrador, _maria.UseType);
+        Assert.Equal(carimbo, _maria.UseSessionStamp);
+    }
+
+    [Fact]
     public async Task Resposta_traz_a_conta_sem_senha_nem_refresh_token()
     {
         using var cliente = Cliente("admin", Role.Admin);

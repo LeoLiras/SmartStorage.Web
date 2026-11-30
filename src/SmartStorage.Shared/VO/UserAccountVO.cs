@@ -16,6 +16,8 @@ namespace SmartStorage.Shared.VO
 
         public TipoUsuario Type { get; set; }
 
+        public bool Active { get; set; }
+
         public List<HyperMediaLink> Links { get; set; } = new List<HyperMediaLink>();
 
         public static UserAccountVO Parse(User origin)
@@ -28,7 +30,8 @@ namespace SmartStorage.Shared.VO
                 Id = origin.Id,
                 Username = origin.Username,
                 FullName = origin.FullName,
-                Type = origin.UseType
+                Type = origin.UseType,
+                Active = origin.UseActive
             };
         }
 

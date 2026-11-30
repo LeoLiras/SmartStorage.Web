@@ -125,6 +125,17 @@ namespace SmartStorage.AuthenticationAPI.Controllers
             return Ok(UserAccountVO.Parse(updated));
         }
 
+        [HttpPatch("{userId}/active")]
+        [Authorize(Roles = Role.Admin)]
+        public IActionResult SetUserActive(long userId, [FromBody] UserActiveVO data)
+        {
+            var updated = _userAuthService.SetActive(userId, User.Identity?.Name, data);
+
+            _logger.LogInformation("User {userId} active set to {active}", userId, updated.UseActive);
+
+            return Ok(UserAccountVO.Parse(updated));
+        }
+
         [HttpPost("refresh")]
         [AllowAnonymous]
         public IActionResult Refresh(

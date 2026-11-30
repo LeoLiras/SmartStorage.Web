@@ -31,6 +31,7 @@ public class VOsDeUsuarioTests
         Assert.Equal("usuario", vo.Username);
         Assert.Equal("Usuário Comum", vo.FullName);
         Assert.Equal(TipoUsuario.Administrador, vo.Type);
+        Assert.True(vo.Active);
     }
 
     [Fact]

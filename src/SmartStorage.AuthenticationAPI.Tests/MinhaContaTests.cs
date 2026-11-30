@@ -79,6 +79,20 @@ public class MinhaContaTests : IClassFixture<ApiEmMemoria>
     }
 
     [Fact]
+    public async Task Trocar_a_propria_senha_nao_troca_o_carimbo_nem_o_refresh_token()
+    {
+        var carimbo = _usuario.UseSessionStamp = Guid.NewGuid();
+        using var cliente = Cliente();
+
+        var resposta = await cliente.PutAsJsonAsync("/api/auth/v1/my-account",
+            new { fullName = "Usuario de Teste", currentPassword = "usuario123", newPassword = "NovaSenha@1" });
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.Equal(carimbo, _usuario.UseSessionStamp);
+        Assert.Equal("refresh-do-usuario", _usuario.RefreshToken);
+    }
+
+    [Fact]
     public async Task Senha_atual_errada_responde_400_sem_gravar()
     {
         using var cliente = Cliente();

@@ -91,6 +91,20 @@ public class SenhaDoUsuarioTests : IClassFixture<ApiEmMemoria>
     }
 
     [Fact]
+    public async Task Definir_a_senha_troca_o_carimbo_e_zera_o_refresh_token()
+    {
+        var carimboAntes = _maria.UseSessionStamp = Guid.NewGuid();
+        using var cliente = Cliente("admin", Role.Admin);
+
+        var resposta = await cliente.PutAsJsonAsync("/api/auth/v1/3/password", new { newPassword = "NovaSenha@1" });
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.NotEqual(carimboAntes, _maria.UseSessionStamp);
+        Assert.NotEqual(Guid.Empty, _maria.UseSessionStamp);
+        Assert.Null(_maria.RefreshToken);
+    }
+
+    [Fact]
     public async Task Usuario_comum_recebe_403_sem_gravar()
     {
         using var cliente = Cliente("usuario", Role.Client);
