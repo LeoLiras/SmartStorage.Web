@@ -32,4 +32,12 @@ public class User : BaseEntity
     [Column("UseType")]
     [Required]
     public TipoUsuario UseType { get; set; }
+
+    [Column("UseActive")]
+    public bool UseActive { get; set; } = true;
+
+    // Versão das sessões do usuário: vai no token, e trocá-la no banco invalida
+    // todo token emitido antes, mesmo dentro do prazo.
+    [Column("UseSessionStamp")]
+    public Guid UseSessionStamp { get; set; }
 }

@@ -748,6 +748,18 @@ namespace SmartStorage_API.Migrations
                         .HasColumnType("datetime2(6)")
                         .HasColumnName("UseRefreshTokenExpiryTime");
 
+                    b.Property<bool>("UseActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("UseActive");
+
+                    b.Property<Guid>("UseSessionStamp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UseSessionStamp")
+                        .HasDefaultValueSql("NEWID()");
+
                     b.Property<byte>("UseType")
                         .HasColumnType("tinyint")
                         .HasColumnName("UseType");
@@ -775,6 +787,8 @@ namespace SmartStorage_API.Migrations
                             Id = 1L,
                             FullName = "Administrador do Sistema",
                             Password = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+                            UseActive = true,
+                            UseSessionStamp = new Guid("5b0c6f0e-3a1d-4c8e-9f27-1d6e8a4b7c01"),
                             UseType = (byte)1,
                             Username = "admin"
                         },
@@ -783,6 +797,8 @@ namespace SmartStorage_API.Migrations
                             Id = 2L,
                             FullName = "Usuario de Teste",
                             Password = "dfa7a2273567dcd1efffb9a46308e91c20fa13c44c3441bc69cd6a7869b3f7fd",
+                            UseActive = true,
+                            UseSessionStamp = new Guid("9e4a2d7b-6c3f-4b15-8a90-2f7c1e5d3b02"),
                             UseType = (byte)0,
                             Username = "usuario"
                         });

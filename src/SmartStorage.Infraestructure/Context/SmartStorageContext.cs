@@ -132,6 +132,15 @@ public partial class SmartStorageContext : DbContext
 
             entity.Property(x => x.UseType).HasConversion<byte>().IsRequired();
             entity.ToTable(t => t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1)"));
+
+            // O padrão no banco é o que deixa ativos os usuários que já existem quando a
+            // coluna entra. O sentinela é true porque o EF omite do INSERT o valor igual ao
+            // sentinela: com o false padrão, um usuário criado inativo viraria ativo.
+            entity.Property(e => e.UseActive).HasDefaultValue(true).HasSentinel(true);
+
+            // NEWID() é avaliado por linha, então cada usuário existente ganha o seu carimbo,
+            // e um cadastro novo sem carimbo recebe um do banco.
+            entity.Property(e => e.UseSessionStamp).HasDefaultValueSql("NEWID()");
         });
 
         modelBuilder.Seed();

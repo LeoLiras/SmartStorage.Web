@@ -21,6 +21,11 @@ internal static class SeedData
     private static readonly DateTime CadastroProdutos = new(2026, 2, 20, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime DataEntrada = new(2026, 3, 10, 0, 0, 0, DateTimeKind.Utc);
 
+    // Fixos pelo mesmo motivo das datas. Conhecer o carimbo não permite forjar sessão:
+    // o token continua precisando da assinatura.
+    private static readonly Guid CarimboAdmin = new("5b0c6f0e-3a1d-4c8e-9f27-1d6e8a4b7c01");
+    private static readonly Guid CarimboUsuario = new("9e4a2d7b-6c3f-4b15-8a90-2f7c1e5d3b02");
+
     internal static void Seed(this ModelBuilder modelBuilder)
     {
         modelBuilder.SeedUsers();
@@ -47,7 +52,8 @@ internal static class SeedData
                 Username = "admin",
                 FullName = "Administrador do Sistema",
                 Password = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
-                UseType = TipoUsuario.Administrador
+                UseType = TipoUsuario.Administrador,
+                UseSessionStamp = CarimboAdmin
             },
             new User
             {
@@ -55,7 +61,8 @@ internal static class SeedData
                 Username = "usuario",
                 FullName = "Usuario de Teste",
                 Password = "dfa7a2273567dcd1efffb9a46308e91c20fa13c44c3441bc69cd6a7869b3f7fd",
-                UseType = TipoUsuario.Usuario
+                UseType = TipoUsuario.Usuario,
+                UseSessionStamp = CarimboUsuario
             });
     }
 
