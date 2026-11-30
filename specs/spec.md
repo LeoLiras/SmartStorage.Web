@@ -107,8 +107,8 @@ movimentação com autor e instante.
 - RF-04 [feito]: a interface esconde as ações fora do papel, e a API verifica
   o papel de novo
 - RF-41 [feito]: os endpoints de usuário respondem só com id,
-  usuário, nome completo e papel (com a #33, também se está ativo; com a
-  #29, o e-mail e se está confirmado), nunca com hash de senha nem refresh
+  usuário, nome completo, papel e se está ativo (com a #29, também o
+  e-mail e se está confirmado), nunca com hash de senha nem refresh
   token;
   listar e buscar usuários por id exige administrador, `user-by-username` sai
   da API e do gateway, e cada usuário lê os próprios dados por
@@ -117,7 +117,7 @@ movimentação com autor e instante.
   podem mudar, nunca o refresh token
 - RF-43 [feito]: o refresh emite as claims a partir do usuário no
   banco, então a troca de papel vale no próximo refresh
-- RF-46 [planejado #33]: excluir ou desativar o usuário, desativar a empresa e
+- RF-46 [feito]: excluir ou desativar o usuário, desativar a empresa e
   redefinir a senha encerram as sessões dele na hora: a próxima requisição
   recebe 401, mesmo com o token ainda no prazo. Redefinir a senha é tanto o
   administrador definir a senha de outro usuário quanto o "Esqueci minha
@@ -407,11 +407,11 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
   perder o autor
 - Usuário comum cadastra, edita ou exclui prateleira ou colaborador pela API:
   403, e nada é gravado
-- Usuário excluído ou desativado com a sessão aberta [planejado #33]: a próxima
+- Usuário excluído ou desativado com a sessão aberta: a próxima
   requisição recebe 401 e o Blazor volta ao login (RF-46)
-- Administrador tenta desativar a si mesmo [planejado #33]: recusado, para a
+- Administrador tenta desativar a si mesmo: recusado, para a
   empresa não ficar sem quem a administre por engano
-- Login de usuário desativado [planejado #33]: 401 com a mesma mensagem de
+- Login de usuário desativado: 401 com a mesma mensagem de
   usuário ou senha errados
 - Login de empresa desativada [planejado #28]: com usuário e senha certos, a
   tela avisa que a empresa está inativa; com a senha errada, a mensagem é a
@@ -538,8 +538,6 @@ Encontradas na verificação do código em 2026-10-14 e revisadas em
 decidida numa revisão desta spec ([decidido]).
 
 ### Revisão de 2026-10-19 (#33 a #38)
-- excluir o usuário não encerra a sessão dele: o token segue válido até
-  vencer, e não há como desativar quem já movimentou estoque (#33, RF-46)
 - a venda aceita qualquer data, inclusive futura ou de um mês já fechado
   (#35, RN-39)
 - o relatório só sai para o mês corrente (#36, RF-50)
@@ -586,7 +584,7 @@ decidida numa revisão desta spec ([decidido]).
   delas, ou depois de sair, o refresh é recusado
 - Usuário sem papel de administrador não cadastra, não edita
   nem exclui prateleiras e colaboradores
-- [planejado #33] Usuário excluído perde o acesso na requisição seguinte, sem
+- Usuário excluído perde o acesso na requisição seguinte, sem
   esperar o token vencer
 - [planejado #35] Nenhuma venda nova tem data futura nem cai num mês já encerrado
 - A API recusa senha fora da RN-34, mesmo com a tela contornada
