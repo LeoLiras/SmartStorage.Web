@@ -53,10 +53,22 @@ else
                                 {
                                     <span class="app-chip app-chip-primary">Administrador</span>
                                 }
+                                @if (!user.Active)
+                                {
+                                    <span class="app-chip app-chip-error">Inativo</span>
+                                }
                             </div>
                         </div>
                         <div class="app-card-actions">
                             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Edit" Color="Color.Secondary" OnClick="() => Edit(user.Id)">Editar</MudButton>
+                            @if (user.Active)
+                            {
+                                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Block" Color="Color.Warning" OnClick="() => SetActive(user, false)" aria-label="@($"Desativar {user.FullName}")">Desativar</MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" OnClick="() => SetActive(user, true)" aria-label="@($"Reativar {user.FullName}")">Reativar</MudButton>
+                            }
                             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="() => Delete(user.Id)" aria-label="@($"Excluir {user.FullName}")">Excluir</MudButton>
                         </div>
                     </article>
@@ -139,6 +151,34 @@ else
             loading = false;
 
             await ShowDialog.ShowDialogAsync($"Falha deletando o usuário\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
+    }
+
+    private async Task SetActive(UserAccountVO user, bool active)
+    {
+        var action = active ? "reativar" : "desativar";
+
+        // Desativar derruba a sessão do usuário na hora; o aviso diz isso antes de confirmar.
+        var question = active
+            ? "Tem certeza que deseja reativar esse usuário?"
+            : "Tem certeza que deseja desativar esse usuário? Ele sai do sistema na hora e não consegue entrar até ser reativado.";
+
+        if (!await ShowDialog.ShowDialogAsync(question, "Confirmação", state: EDialogStates.Warning, showCancel: true, showYes: true))
+            return;
+
+        try
+        {
+            var updated = await auth.SetUserActive(user.Id, active);
+
+            usersList[usersList.IndexOf(user)] = updated;
+
+            StateHasChanged();
+
+            await ShowDialog.ShowDialogAsync(active ? "Usuário reativado com sucesso." : "Usuário desativado com sucesso.", "Sucesso", state: EDialogStates.Success);
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Falha ao {action} o usuário\n{ex.Message}", "Erro", state: EDialogStates.Warning);
         }
     }
 

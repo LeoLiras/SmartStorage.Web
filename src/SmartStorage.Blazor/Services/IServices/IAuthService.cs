@@ -13,6 +13,7 @@ namespace SmartStorage.Blazor.Services.IServices
         Task<UserAccountVO> UpdateMyAccount(MyAccountUpdateVO data);
         Task<UserAccountVO> EditUser(long userId, UserUpdateVO data);
         Task<UserAccountVO> SetUserPassword(long userId, UserPasswordVO data);
+        Task<UserAccountVO> SetUserActive(long userId, bool active);
         Task DeleteUser(int userId);
     }
 }

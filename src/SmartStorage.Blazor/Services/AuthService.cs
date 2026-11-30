@@ -177,6 +177,13 @@ namespace SmartStorage.Blazor.Services
             return await response.ReadApiAsync<UserAccountVO>();
         }
 
+        public async Task<UserAccountVO> SetUserActive(long userId, bool active)
+        {
+            var response = await http.PatchAsJsonAsync($"{BasePath}/{userId}/active", new UserActiveVO { Active = active });
+
+            return await response.ReadApiAsync<UserAccountVO>();
+        }
+
         public async Task DeleteUser(int userId)
         {
             try
