@@ -338,7 +338,9 @@ movimentação com autor e instante.
 - RN-22: cada item do carrinho é uma venda independente
 - RN-39 [planejado #35]: a data da venda é hoje ou um dia anterior do mês
   corrente, pelo relógio do servidor; data futura ou de mês anterior é
-  recusada, para uma venda nova não mudar o faturamento de um mês fechado
+  recusada, para uma venda nova não mudar o faturamento de um mês fechado.
+  No dia 1º, o dia anterior também é aceito, para a venda esquecida na
+  virada do mês ainda entrar com a data certa
 
 ### NF-e
 - RN-23: a mesma nota (chave de acesso) não é importada duas vezes
@@ -474,7 +476,8 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
 
 ### Vendas
 - Quantidade zero ou negativa: recusada
-- Data futura ou de mês anterior [planejado #35]: recusada (RN-39)
+- Data futura ou de mês anterior [planejado #35]: recusada, exceto o dia
+  anterior quando hoje é dia 1º (RN-39)
 - Quantidade maior que o saldo da entrada, somando os itens repetidos da
   mesma entrada no carrinho: recusado o carrinho inteiro, apontando o item
 - Carrinho reaberto depois que preço ou saldo mudaram: a tela confere na API
@@ -586,7 +589,8 @@ decidida numa revisão desta spec ([decidido]).
   nem exclui prateleiras e colaboradores
 - Usuário excluído perde o acesso na requisição seguinte, sem
   esperar o token vencer
-- [planejado #35] Nenhuma venda nova tem data futura nem cai num mês já encerrado
+- [planejado #35] Nenhuma venda nova tem data futura nem cai num mês já
+  encerrado, exceto a do último dia do mês anterior lançada no dia 1º
 - A API recusa senha fora da RN-34, mesmo com a tela contornada
 - A coleção do Postman tem uma requisição para cada rota do gateway, e nenhuma
   a mais

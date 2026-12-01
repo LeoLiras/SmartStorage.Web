@@ -163,9 +163,15 @@ que for abandonada deixa o número sem uso.
 
 ### Data da venda (#35)
 - D-32: a API recusa `dateSale.Date` antes do primeiro dia do mês corrente ou
-  depois de hoje, pelo relógio do servidor, na venda e no lote (RN-39); o
-  `MinDate` e o `MaxDate` do `MudDatePicker` são só conveniência, e na virada
-  do dia quem decide é a API
+  depois de hoje, pelo relógio do servidor, na venda e no lote (RN-39); no
+  dia 1º o limite inferior recua um dia, para aceitar a venda do último dia
+  do mês anterior. A regra é o `SaleDatePolicy` em `SmartStorage.Shared`,
+  função pura que recebe o dia de hoje, para ser testada sem relógio e para
+  o Blazor usar o mesmo limite; o `MinDate` e o `MaxDate` do `MudDatePicker`
+  são só conveniência, e na virada do dia quem decide é a API. Data futura
+  responde "A data da venda não pode ser futura.", e anterior ao limite, "A
+  data da venda não pode ser de um mês anterior ao corrente."; no carrinho a
+  data é uma só, então a recusa não leva `Item N`
 
 ### Relatório por mês (#36)
 - D-33: `month` e `year` opcionais na query dos dois exports; o

@@ -86,6 +86,8 @@ namespace SmartStorage_API.Service.Implementations
             if (saleQntd <= 0)
                 throw new BusinessException("A quantidade da venda deve ser maior que zero.");
 
+            EnsureSaleDateAllowed(dateSale);
+
             var sale = new Sale
             {
                 SalEntId = enter.EntId,
@@ -114,6 +116,8 @@ namespace SmartStorage_API.Service.Implementations
         {
             if (items is null || items.Count == 0)
                 throw new BusinessException("O carrinho está vazio.");
+
+            EnsureSaleDateAllowed(dateSale);
 
             var enterIds = items.Select(i => i.IdEnter).Distinct().ToList();
 
@@ -300,6 +304,15 @@ namespace SmartStorage_API.Service.Implementations
                 reason: $"Devolução da venda {sale.SalId}");
 
             return _converter.Parse(sale);
+        }
+
+        // Pelo relógio do servidor, e não do navegador: na virada do dia ou do mês quem decide é a API.
+        private static void EnsureSaleDateAllowed(DateTime dateSale)
+        {
+            var refusal = SaleDatePolicy.Validate(dateSale, DateTime.Today);
+
+            if (refusal is not null)
+                throw new BusinessException(refusal);
         }
 
         #endregion

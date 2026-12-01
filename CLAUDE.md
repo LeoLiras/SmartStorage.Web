@@ -33,14 +33,14 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 
 ### Testes de unidade da API (`dotnet test`)
 
-`SmartStorage.API.Tests` (xUnit, sem banco) cobre o que é função pura na API core: a leitura do XML da NF-e em `NfeXmlReader` (cabeçalho, itens, `SEM GTIN`, dígito verificador do GTIN, modelo 65 e arquivo que não é NF-e), o custo médio de `InvoiceBusinessImplementation.AverageCost`, a conferência de imagem em `ProductImagePolicy` e a recusa de preço da alocação individual no `ShelfController`. Roda no CI junto com o bUnit, porque o passo de testes chama a solution inteira.
+`SmartStorage.API.Tests` (xUnit, sem banco) cobre o que é função pura na API core: a leitura do XML da NF-e em `NfeXmlReader` (cabeçalho, itens, `SEM GTIN`, dígito verificador do GTIN, modelo 65 e arquivo que não é NF-e), o custo médio de `InvoiceBusinessImplementation.AverageCost`, a conferência de imagem em `ProductImagePolicy`, o limite da data da venda em `SaleDatePolicy` e a recusa de preço da alocação individual no `ShelfController`. Roda no CI junto com o bUnit, porque o passo de testes chama a solution inteira.
 
 ### Roteiro fim-a-fim (`tests/ledger_e2e.py`)
 
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 57 casos, ~9 min
+python tests/ledger_e2e.py              # os 58 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -159,6 +159,8 @@ O autor de cada movimentação (`PsmUseId`, FK para `User`) e o instante (`PsmDa
 Devolução de venda (`POST /sales/{id}/return`) soma em `Sale.SalReturnedQntd` e lança `Devolucao` com sinal positivo **no depósito**, não na prateleira, com motivo `Devolução da venda {id}`. A listagem de vendas mostra quantidade e total líquidos e esconde a venda totalmente devolvida, que continua no banco. Venda com devolução não pode ser cancelada nem editada abaixo do devolvido: o estorno do cancelamento voltaria para a prateleira unidades que já voltaram ao depósito.
 
 A venda guarda o preço do momento em `Sale.SalPrice`, copiado do `EntPrice` da prateleira na criação e nunca mais alterado; o total da venda (API, Excel e PDF) sai dele. Como a alocação repreça a prateleira, calcular pelo `EntPrice` fazia o repreço reescrever o faturamento de vendas antigas. Sem FIFO nem custo por lote: um produto tem um preço por prateleira. As vendas anteriores à migration `AddSalePrice` receberam o `EntPrice` vigente na hora da migration.
+
+A data de uma venda nova, avulsa ou pelo carrinho, vai do dia 1º do mês corrente até hoje, pelo relógio do servidor (`SaleDatePolicy`, em `SmartStorage.Shared/Validation`); no próprio dia 1º, o dia anterior também vale. Fora disso a API responde 400 sem gravar nada, para uma venda nova não mudar o faturamento de um mês fechado. O CT-58 confere os dois lados do limite e, rodado num dia 1º, a exceção.
 
 O carrinho (#21) grava várias vendas num único `POST /sales/v1/batch` (`SaleBatchVO`), **tudo ou nada**: `CreateNewSales` valida todos os itens antes de escrever — entrada existente, quantidade positiva e saldo da entrada somando os itens repetidos dela — e responde 400 com `Item N (produto na prateleira): motivo` sem gravar nada; a gravação corre numa transação, com o mesmo `PsmDate` em todos os lançamentos. Cada item continua uma `Sale` independente (não há pedido), e o alerta de estoque mínimo sai uma vez por produto, depois do commit. No Blazor o carrinho é o `SaleCart` (scoped), salvo no `localStorage` na chave `saleCart:{usuário}` — por usuário, para sobreviver à sessão expirada sem passar para outro login no mesmo navegador. A tela `/products/sales/cart` confere preço e saldo na API ao abrir e depois de uma recusa, e só esvazia o carrinho quando a API aceita.
 

@@ -2353,6 +2353,73 @@ def ct57(ctx):
         _apaga_usuarios_do_ct57()
 
 
+@caso("CT-58", "Data da venda so no mes corrente, e no dia 1o tambem o dia anterior")
+def ct58(ctx):
+    pid = ctx.cria_produto(12, "CT58")
+    R.exige(_aloca(ctx, pid, ctx.prateleira_a, 10, 8.0) == 200, "pre-condicao falhou: alocacao recusada")
+    ent = entrada_de(pid, ctx.prateleira_a)
+    if not R.exige(ent is not None, "pre-condicao falhou: entrada nao criada"):
+        return
+
+    # Pelo relogio do servidor, como a API: o do roteiro pode estar em outro dia na virada.
+    hoje = hora_servidor().date()
+    amanha = hoje + timedelta(days=1)
+    ontem = hoje - timedelta(days=1)
+    # No dia 1o o dia anterior e aceito, entao a primeira data recusada recua um dia.
+    antes_do_limite = hoje - timedelta(days=2) if hoje.day == 1 else hoje.replace(day=1) - timedelta(days=1)
+
+    def meio_dia(dia):
+        return datetime(dia.year, dia.month, dia.day, 12, 0).isoformat()
+
+    recusas = [
+        ("venda", amanha, "A data da venda não pode ser futura."),
+        ("venda", antes_do_limite, "A data da venda não pode ser de um mês anterior ao corrente."),
+        ("carrinho", amanha, "A data da venda não pode ser futura."),
+        ("carrinho", antes_do_limite, "A data da venda não pode ser de um mês anterior ao corrente."),
+    ]
+    for via, dia, esperado in recusas:
+        antes = saldos(pid)
+        vendas = total_vendas()
+        marca = ultimo_movimento()
+        if via == "venda":
+            status, corpo = ctx.api("POST", "/api/storage/sales/v1", {
+                "idEnter": ent["id"], "productId": pid, "qntd": 1, "dateSale": meio_dia(dia)})
+        else:
+            status, corpo = ctx.api("POST", "/api/storage/sales/v1/batch", {
+                "dateSale": meio_dia(dia), "items": [{"idEnter": ent["id"], "qntd": 1}]})
+        R.exige(status == 400 and _mensagem(corpo) == esperado,
+                "%s com data %s nao foi recusada como esperado" % (via, dia),
+                "HTTP %s: %s" % (status, _mensagem(corpo)))
+        confere_linhas(movimentos_depois(marca, pid), [])
+        R.exige(saldos(pid) == antes, "saldo mudou na %s recusada com data %s" % (via, dia))
+        R.exige(total_vendas() == vendas, "linha em Sale criada na %s recusada com data %s" % (via, dia))
+
+    aceitas = [("venda", ontem, 2), ("carrinho", hoje, 3)]
+    for via, dia, quantidade in aceitas:
+        antes = saldos(pid)
+        marca = ultimo_movimento()
+        if via == "venda":
+            status, corpo = ctx.api("POST", "/api/storage/sales/v1", {
+                "idEnter": ent["id"], "productId": pid, "qntd": quantidade, "dateSale": meio_dia(dia)})
+        else:
+            status, corpo = ctx.api("POST", "/api/storage/sales/v1/batch", {
+                "dateSale": meio_dia(dia), "items": [{"idEnter": ent["id"], "qntd": quantidade}]})
+        if not R.exige(status == 200, "%s com data %s foi recusada" % (via, dia),
+                       "HTTP %s: %s" % (status, _mensagem(corpo))):
+            continue
+        movs = movimentos_depois(marca, pid)
+        confere_linhas(movs, [(ctx.prateleira_a, VENDA, -quantidade)])
+        confere_carimbo(movs)
+        confere_autor(ctx, movs)
+        confere_invariante(pid, antes, {ctx.prateleira_a: antes[ctx.prateleira_a] - quantidade}, movs)
+        gravada = sql("SELECT CONVERT(varchar(10), MAX(SalDateSale), 23) FROM dbo.Sale "
+                      "WHERE SalEntId=%d AND SalQntd=%d" % (ent["id"], quantidade))[0][0]
+        R.exige(gravada == dia.isoformat(), "%s gravou a data %s, e nao %s" % (via, gravada, dia))
+
+    R.nota("hoje %s: recusadas %s e %s, na venda e no carrinho; aceitas %s e %s"
+           % (hoje, amanha, antes_do_limite, ontem, hoje))
+
+
 # --------------------------------------------------------------------------- #
 # conferencia final de toda a base
 # --------------------------------------------------------------------------- #
