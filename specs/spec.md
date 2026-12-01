@@ -212,9 +212,9 @@ movimentação com autor e instante.
   confirmado, e não mais para um endereço único
 
 ### Relatórios e IA
-- RF-29 [feito]: exportação das vendas do mês corrente em Excel e em PDF; o
+- RF-29 [feito]: exportação das vendas de um mês em Excel e em PDF; o
   PDF traz os 10 produtos mais vendidos do mês e o total por mês do ano
-- RF-50 [planejado #36]: o gestor escolhe o mês e o ano do relatório, com o mês
+- RF-50 [feito]: o gestor escolhe o mês e o ano do relatório, com o mês
   corrente como padrão, para tirar o fechamento depois que o mês acabou
 - RF-30 [feito]: tela de Insights com gráficos e um chat que responde
   perguntas sobre as 10 vendas mais recentes pelo Gemini
@@ -360,7 +360,7 @@ movimentação com autor e instante.
   já baixo, não repete
 - RN-29: falha ao enviar o alerta não desfaz a venda
 - RN-30: relatórios usam quantidade e total líquidos de devolução e cobrem um
-  mês de um ano: hoje só o corrente, e pelo RF-50 o escolhido; mês sem vendas
+  mês de um ano: o escolhido pelo RF-50, e o corrente por padrão; mês sem vendas
   responde com aviso, sem arquivo
 
 ### Planejadas
@@ -542,9 +542,6 @@ Fica fora até virar requisito numa revisão desta spec.
 Encontradas na verificação do código em 2026-10-14 e revisadas em
 2026-10-15 e 2026-10-19. Uma lacuna vira requisito quando ganha issue ou é
 decidida numa revisão desta spec ([decidido]).
-
-### Revisão de 2026-10-19 (#33 a #38)
-- o relatório só sai para o mês corrente (#36, RF-50)
 
 ### Regras (sem issue)
 - O tipo de movimentação `Perda` existe no ledger, mas nenhuma tela ou
