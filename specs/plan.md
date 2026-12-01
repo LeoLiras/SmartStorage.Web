@@ -175,10 +175,15 @@ que for abandonada deixa o número sem uso.
   data é uma só, então a recusa não leva `Item N`
 
 ### Relatório por mês (#36)
-- D-33: `month` e `year` opcionais na query dos dois exports; o
-  `ReportRepository` recebe `(year, month)` e deixa de ler `DateTime.Now`, e
-  mês fora de 1 a 12 responde 400 (RF-50); o Insights ganha um seletor de mês
-  e um de ano
+- D-33: `month` e `year` opcionais na query dos dois exports, informados
+  juntos ou nenhum dos dois, que é o mês corrente; o `ReportRepository`
+  recebe `(year, month)` e deixa de ler `DateTime.Now` (RF-50). Só um dos
+  dois responde 400 "Período inválido: informe mês e ano.", e mês fora de 1 a
+  12, 400 "Mês inválido: informe de 1 a 12."; o ano não tem limite, e ano ou
+  mês sem vendas responde 400 "Não há vendas em MM/AAAA.". A resolução do
+  período e o recorte são funções puras do `ReportPeriod`, testadas no
+  `SmartStorage.ReportsAPI.Tests`; o Insights ganha um seletor de mês e um de
+  ano
 
 ### Dashboard (#46)
 - D-47: `GET /api/storage/reports/v1/dashboard?year=&month=` na ReportsAPI,

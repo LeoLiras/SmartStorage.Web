@@ -1,6 +1,7 @@
 ﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SmartStorage.ReportsAPI.Repository;
 using SmartStorage.ReportsAPI.Repository.IRepository;
 using SmartStorage.Shared.Auth;
 
@@ -29,29 +30,29 @@ namespace SmartStorage.ReportsAPI.Controllers
         #region Methods
         [Authorize]
         [HttpGet("export-excel")]
-        public async Task<ActionResult> GenerateExcel()
+        public async Task<ActionResult> GenerateExcel([FromQuery] int? month, [FromQuery] int? year)
         {
-            var today = DateTime.Today;
+            var (selectedYear, selectedMonth) = ReportPeriod.Resolve(month, year, DateTime.Today);
 
-            var report = await _reportRepository.GenerateExcel(today.Year, today.Month);
+            var report = await _reportRepository.GenerateExcel(selectedYear, selectedMonth);
 
             return File(
                 report,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"Vendas {today.Month}-{today.Year}.xlsx"
+                $"Vendas {selectedMonth}-{selectedYear}.xlsx"
             );
         }
 
         [Authorize]
         [HttpGet("export-pdf")]
-        public async Task<ActionResult> GeneratePdf()
+        public async Task<ActionResult> GeneratePdf([FromQuery] int? month, [FromQuery] int? year)
         {
-            var today = DateTime.Today;
+            var (selectedYear, selectedMonth) = ReportPeriod.Resolve(month, year, DateTime.Today);
 
             return File(
-                await _reportRepository.GeneratePdf(today.Year, today.Month),
+                await _reportRepository.GeneratePdf(selectedYear, selectedMonth),
                 "application/pdf",
-                $"Vendas {today.Month}-{today.Year}.pdf"
+                $"Vendas {selectedMonth}-{selectedYear}.pdf"
             );
         }
 

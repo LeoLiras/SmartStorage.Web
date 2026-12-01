@@ -1515,7 +1515,7 @@
     },
     {
       "name": "Relatórios",
-      "description": "Relatórios das vendas do mês corrente, líquidos de devolução. Mês sem vendas responde 400. Use Send and Download para salvar o arquivo.",
+      "description": "Relatórios das vendas de um mês, líquidos de devolução: o mês corrente, ou o mês e o ano informados juntos na query. Mês sem vendas responde 400. Use Send and Download para salvar o arquivo.",
       "item": [
         {
           "name": "Exportar Excel",
@@ -1533,9 +1533,23 @@
                 "reports",
                 "v1",
                 "export-excel"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "11",
+                  "description": "Mês, de 1 a 12. Vai junto com year; sem os dois, sai o mês corrente.",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "2026",
+                  "description": "Ano. Vai junto com month.",
+                  "disabled": true
+                }
               ]
             },
-            "description": "Gera o relatório do mês corrente em .xlsx. Papel exigido: qualquer usuário autenticado."
+            "description": "Gera o relatório em .xlsx do mês corrente, ou do mês e ano informados juntos em month e year. Só um dos dois responde 400 \"Período inválido: informe mês e ano.\", mês fora de 1 a 12 responde 400 \"Mês inválido: informe de 1 a 12.\", e mês sem vendas responde 400 \"Não há vendas em MM/AAAA.\". Papel exigido: qualquer usuário autenticado."
           },
           "response": []
         },
@@ -1555,9 +1569,23 @@
                 "reports",
                 "v1",
                 "export-pdf"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "11",
+                  "description": "Mês, de 1 a 12. Vai junto com year; sem os dois, sai o mês corrente.",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "2026",
+                  "description": "Ano. Vai junto com month.",
+                  "disabled": true
+                }
               ]
             },
-            "description": "Gera o relatório do mês corrente em PDF. Papel exigido: qualquer usuário autenticado."
+            "description": "Gera o relatório em PDF do mês corrente, ou do mês e ano informados juntos em month e year. Só um dos dois responde 400 \"Período inválido: informe mês e ano.\", mês fora de 1 a 12 responde 400 \"Mês inválido: informe de 1 a 12.\", e mês sem vendas responde 400 \"Não há vendas em MM/AAAA.\". Papel exigido: qualquer usuário autenticado."
           },
           "response": []
         }

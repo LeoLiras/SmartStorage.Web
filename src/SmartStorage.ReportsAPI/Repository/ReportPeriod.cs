@@ -1,3 +1,4 @@
+using SmartStorage.Shared.Validation;
 using SmartStorage_Shared.Model;
 
 namespace SmartStorage.ReportsAPI.Repository
@@ -12,6 +13,30 @@ namespace SmartStorage.ReportsAPI.Repository
     /// </summary>
     public static class ReportPeriod
     {
+        public const string PartialPeriodMessage = "Período inválido: informe mês e ano.";
+
+        public const string InvalidMonthMessage = "Mês inválido: informe de 1 a 12.";
+
+        /// <summary>
+        /// O mês e o ano pedidos na query, ou o mês corrente quando nenhum dos dois vem.
+        /// O ano não tem limite: ano sem vendas cai no aviso de mês sem vendas.
+        /// </summary>
+        public static (int Year, int Month) Resolve(int? month, int? year, DateTime today)
+        {
+            if (month is null && year is null)
+                return (today.Year, today.Month);
+
+            if (month is null || year is null)
+                throw new BusinessException(PartialPeriodMessage);
+
+            if (month < 1 || month > 12)
+                throw new BusinessException(InvalidMonthMessage);
+
+            return (year.Value, month.Value);
+        }
+
+        public static string NoSalesMessage(int year, int month) => $"Não há vendas em {month:00}/{year}.";
+
         // A venda totalmente devolvida fica fora, como na listagem de vendas (RN-30).
         public static IQueryable<Sale> InMonth(this IQueryable<Sale> sales, int year, int month)
             => sales.Where(s => s.SalDateSale.Year == year && s.SalDateSale.Month == month && s.SalQntd > s.SalReturnedQntd);

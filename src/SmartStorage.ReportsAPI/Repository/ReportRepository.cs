@@ -41,7 +41,7 @@ namespace SmartStorage.ReportsAPI.Repository
                 .ToList();
 
             if (!sales.Any())
-                throw new BusinessException("Ainda não há vendas no mês corrente.");
+                throw new BusinessException(ReportPeriod.NoSalesMessage(year, month));
 
             using var wb = new XLWorkbook();
             var ws = wb.Worksheets.Add($"Vendas {month}-{year}");
@@ -97,7 +97,7 @@ namespace SmartStorage.ReportsAPI.Repository
                 .ToList();
 
             if (!sales.Any())
-                throw new BusinessException("Ainda não há vendas no mês corrente.");
+                throw new BusinessException(ReportPeriod.NoSalesMessage(year, month));
 
             //Table grade
             Func<IContainer, IContainer> cellStyle = c =>

@@ -495,9 +495,12 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
 - E-mail que falha no envio SMTP: a mensagem fica sem confirmação na fila e
   só volta a ser entregue quando o consumidor reconecta; não há nova
   tentativa automática nem aviso na tela
-- Relatório de mês sem vendas: 400 com o aviso "ainda não há vendas no mês
-  corrente", sem arquivo; pelo RF-50, o aviso fala do mês escolhido, e mês
-  futuro cai no mesmo caso
+- Relatório de mês sem vendas: 400 com o aviso "Não há vendas em MM/AAAA.",
+  do mês escolhido, sem arquivo; mês futuro e ano sem vendas caem no mesmo
+  caso
+- Relatório pedido só com o mês ou só com o ano: 400 "Período inválido:
+  informe mês e ano."; mês fora de 1 a 12: 400 "Mês inválido: informe de 1 a
+  12." (RF-50)
 - Empresa sem nenhum administrador com e-mail confirmado [planejado #39]: o aviso
   não sai e a falha só é registrada em log, como na RN-29 (RF-48)
 - Chave do Gemini ausente, cota esgotada ou AIAPI fora do ar: o Insights
