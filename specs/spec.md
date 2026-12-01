@@ -336,7 +336,7 @@ movimentação com autor e instante.
   continua no banco; a série de devolvidas do dashboard (RF-51) a conta, no
   mês da venda, para não subcontar as devoluções
 - RN-22: cada item do carrinho é uma venda independente
-- RN-39 [planejado #35]: a data da venda é hoje ou um dia anterior do mês
+- RN-39 [feito]: a data da venda é hoje ou um dia anterior do mês
   corrente, pelo relógio do servidor; data futura ou de mês anterior é
   recusada, para uma venda nova não mudar o faturamento de um mês fechado.
   No dia 1º, o dia anterior também é aceito, para a venda esquecida na
@@ -476,7 +476,7 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
 
 ### Vendas
 - Quantidade zero ou negativa: recusada
-- Data futura ou de mês anterior [planejado #35]: recusada, exceto o dia
+- Data futura ou de mês anterior: recusada, exceto o dia
   anterior quando hoje é dia 1º (RN-39)
 - Quantidade maior que o saldo da entrada, somando os itens repetidos da
   mesma entrada no carrinho: recusado o carrinho inteiro, apontando o item
@@ -541,8 +541,6 @@ Encontradas na verificação do código em 2026-10-14 e revisadas em
 decidida numa revisão desta spec ([decidido]).
 
 ### Revisão de 2026-10-19 (#33 a #38)
-- a venda aceita qualquer data, inclusive futura ou de um mês já fechado
-  (#35, RN-39)
 - o relatório só sai para o mês corrente (#36, RF-50)
 
 ### Regras (sem issue)
@@ -589,7 +587,7 @@ decidida numa revisão desta spec ([decidido]).
   nem exclui prateleiras e colaboradores
 - Usuário excluído perde o acesso na requisição seguinte, sem
   esperar o token vencer
-- [planejado #35] Nenhuma venda nova tem data futura nem cai num mês já
+- Nenhuma venda nova tem data futura nem cai num mês já
   encerrado, exceto a do último dia do mês anterior lançada no dia 1º
 - A API recusa senha fora da RN-34, mesmo com a tela contornada
 - A coleção do Postman tem uma requisição para cada rota do gateway, e nenhuma

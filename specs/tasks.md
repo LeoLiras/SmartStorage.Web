@@ -425,7 +425,6 @@ Na ordem de implementação do plano. Cada issue é desenvolvida numa
 | ID | Status | Tarefa | Origem | Depende de | Concluída quando | Commit |
 |---|---|---|---|---|---|---|
 | T-35.01 | <span style="background:#2e7d32;color:#fff;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">OK</span> | A API recusa data da venda antes do dia 1º do mês corrente ou depois de hoje, pelo relógio do servidor, na venda e no carrinho; no próprio dia 1º, o dia anterior também é aceito | RN-39, D-32 | T-30.07 | Teste de unidade da regra no dia 1º e no último dia do mês; caso novo: amanhã e o primeiro dia antes do limite (o último dia do mês anterior, ou dois dias atrás quando hoje é dia 1º) respondem 400 sem gravar venda nem movimentação, e ontem e hoje passam | `926519b` |
-| T-35.02 | <span style="background:#d1c4e9;color:#4527a0;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">Não iniciada</span> | `MinDate` e `MaxDate` no `MudDatePicker` da venda e do carrinho, com hoje como padrão | RN-39 | T-35.01 | bUnit: o seletor não oferece dia fora do intervalo; telas conferidas em desktop e celular | |
 
 ### #36 Mês e ano do relatório (T-36)
 | ID | Status | Tarefa | Origem | Depende de | Concluída quando | Commit |

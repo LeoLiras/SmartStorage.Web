@@ -166,9 +166,10 @@ que for abandonada deixa o número sem uso.
   depois de hoje, pelo relógio do servidor, na venda e no lote (RN-39); no
   dia 1º o limite inferior recua um dia, para aceitar a venda do último dia
   do mês anterior. A regra é o `SaleDatePolicy` em `SmartStorage.Shared`,
-  função pura que recebe o dia de hoje, para ser testada sem relógio e para
-  o Blazor usar o mesmo limite; o `MinDate` e o `MaxDate` do `MudDatePicker`
-  são só conveniência, e na virada do dia quem decide é a API. Data futura
+  função pura que recebe o dia de hoje, para ser testada sem relógio. O
+  `MudDatePicker` da venda e do carrinho não limita os dias: quem escolhe
+  uma data fora do intervalo vê a recusa da API e conhece a regra por ela,
+  e na virada do dia quem decide seria a API de qualquer jeito. Data futura
   responde "A data da venda não pode ser futura.", e anterior ao limite, "A
   data da venda não pode ser de um mês anterior ao corrente."; no carrinho a
   data é uma só, então a recusa não leva `Item N`
