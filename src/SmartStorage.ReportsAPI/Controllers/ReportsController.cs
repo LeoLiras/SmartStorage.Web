@@ -31,12 +31,14 @@ namespace SmartStorage.ReportsAPI.Controllers
         [HttpGet("export-excel")]
         public async Task<ActionResult> GenerateExcel()
         {
-            var report = await _reportRepository.GenerateExcel();
+            var today = DateTime.Today;
+
+            var report = await _reportRepository.GenerateExcel(today.Year, today.Month);
 
             return File(
                 report,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"Vendas {DateTime.Now.Month}-{DateTime.Now.Year}.xlsx"
+                $"Vendas {today.Month}-{today.Year}.xlsx"
             );
         }
 
@@ -44,10 +46,12 @@ namespace SmartStorage.ReportsAPI.Controllers
         [HttpGet("export-pdf")]
         public async Task<ActionResult> GeneratePdf()
         {
+            var today = DateTime.Today;
+
             return File(
-                await _reportRepository.GeneratePdf(),
+                await _reportRepository.GeneratePdf(today.Year, today.Month),
                 "application/pdf",
-                $"Vendas {DateTime.Now.Month}-{DateTime.Now.Year}.pdf"
+                $"Vendas {today.Month}-{today.Year}.pdf"
             );
         }
 

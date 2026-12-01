@@ -30,20 +30,21 @@ namespace SmartStorage.ReportsAPI.Repository
 
         #region Methods
 
-        public async Task<byte[]> GenerateExcel()
+        public async Task<byte[]> GenerateExcel(int year, int month)
         {
             var sales = _context.Sales
                 .Include(s => s.Enter)
                 .ThenInclude(s => s.Shelf)
                 .Include(s => s.Enter)
                 .ThenInclude(s => s.Product)
-                .Where(s => s.SalDateSale.Year == DateTime.Now.Year && s.SalDateSale.Month == DateTime.Now.Month && s.SalQntd > s.SalReturnedQntd).ToList();
+                .InMonth(year, month)
+                .ToList();
 
             if (!sales.Any())
                 throw new BusinessException("Ainda não há vendas no mês corrente.");
 
             using var wb = new XLWorkbook();
-            var ws = wb.Worksheets.Add($"Vendas {DateTime.Now.Month}-{DateTime.Now.Year}");
+            var ws = wb.Worksheets.Add($"Vendas {month}-{year}");
 
             int row = 1;
 
@@ -85,14 +86,15 @@ namespace SmartStorage.ReportsAPI.Repository
             return ms.ToArray();
         }
 
-        public async Task<byte[]> GeneratePdf()
+        public async Task<byte[]> GeneratePdf(int year, int month)
         {
             var sales = _context.Sales
                 .Include(s => s.Enter)
                 .ThenInclude(s => s.Shelf)
                 .Include(s => s.Enter)
                 .ThenInclude(s => s.Product)
-                .Where(s => s.SalDateSale.Year == DateTime.Now.Year && s.SalDateSale.Month == DateTime.Now.Month && s.SalQntd > s.SalReturnedQntd).ToList();
+                .InMonth(year, month)
+                .ToList();
 
             if (!sales.Any())
                 throw new BusinessException("Ainda não há vendas no mês corrente.");
@@ -107,16 +109,7 @@ namespace SmartStorage.ReportsAPI.Repository
 
             //============================= Chart: Most saled in the month =============================
 
-            var mostSaledMonth = sales
-                .GroupBy(x => x.Enter.Product.ProName)
-                .Select(p => new
-                {
-                    Product = p.Key,
-                    Quantity = p.Sum(x => x.SalQntd - x.SalReturnedQntd)
-                })
-                .OrderByDescending(x => x.Quantity)
-                .Take(10)
-                .ToList();
+            var mostSaledMonth = ReportPeriod.MostSold(sales, 10);
 
             Plot mostSaledMonthPlot = new();
 
@@ -152,15 +145,7 @@ namespace SmartStorage.ReportsAPI.Repository
             //============================= Chart: Total Saled =============================
 
             var yearSales = _context.Sales
-                .Include(s => s.Enter)
-                .Where(s => s.SalDateSale.Year.Equals(DateTime.Now.Year))
-                .GroupBy(s => s.SalDateSale.Month)
-                .Select(s => new
-                {
-                    Month = s.Key,
-                    Total = s.Sum(x => x.SalPrice * (x.SalQntd - x.SalReturnedQntd))
-                })
-                .OrderBy(s => s.Month)
+                .MonthlyTotals(year)
                 .ToList();
 
             double[] totals = yearSales.Select(x => (double)x.Total).ToArray();
