@@ -23,10 +23,10 @@ namespace SmartStorage.Blazor.Services
 
         #region Methods
 
-        public async Task<byte[]> GenerateExcel()
+        public async Task<byte[]> GenerateExcel(int year, int month)
         {
             Console.WriteLine(_client.BaseAddress);
-            var response = await _client.GetAsync($"{BasePath}/export-excel");
+            var response = await _client.GetAsync($"{BasePath}/export-excel?month={month}&year={year}");
 
             if (!response.IsSuccessStatusCode)
                 throw new ApiException((int)response.StatusCode, await response.Content.ReadAsStringAsync());
@@ -34,9 +34,9 @@ namespace SmartStorage.Blazor.Services
             return await response.Content.ReadAsByteArrayAsync();
         }
 
-        public async Task<byte[]> GeneratePdf()
+        public async Task<byte[]> GeneratePdf(int year, int month)
         {
-            var response = await _client.GetAsync($"{BasePath}/export-pdf");
+            var response = await _client.GetAsync($"{BasePath}/export-pdf?month={month}&year={year}");
 
             if (!response.IsSuccessStatusCode)
                 throw new ApiException((int)response.StatusCode, await response.Content.ReadAsStringAsync());

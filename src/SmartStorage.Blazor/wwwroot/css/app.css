@@ -254,6 +254,14 @@ code {
     gap: 10px;
 }
 
+.app-toolbar-actions > .mud-select:has(.app-report-month) {
+    flex: 0 0 150px;
+}
+
+.app-toolbar-actions > .mud-select:has(.app-report-year) {
+    flex: 0 0 110px;
+}
+
 .app-toolbar-actions > .mud-button-root {
     flex-shrink: 0;
     white-space: nowrap;
@@ -262,6 +270,13 @@ code {
 @media (max-width: 599.98px) {
     .app-toolbar-actions {
         flex-wrap: wrap;
+    }
+
+    /* No celular, mês e ano dividem uma linha e os botões de exportar a seguinte. */
+    .app-toolbar-actions > .mud-select:has(.app-report-month),
+    .app-toolbar-actions > .mud-select:has(.app-report-year),
+    .app-toolbar-actions > .mud-select:has(.app-report-month) ~ .mud-button-root {
+        flex: 1 1 calc(50% - 5px);
     }
 }
 

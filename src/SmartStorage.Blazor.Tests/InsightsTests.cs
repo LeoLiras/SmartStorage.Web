@@ -80,6 +80,9 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         return cut;
     }
 
+    private static AngleSharp.Dom.IElement Botao(IRenderedComponent<IComponent> cut, string texto)
+        => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);
+
     private List<string> TitulosDosDialogos()
         => _dialogo.ReceivedCalls()
             .Where(c => c.GetMethodInfo().Name == nameof(IDialogService.ShowAsync))
@@ -89,16 +92,53 @@ public class InsightsTests : BunitContext, IAsyncLifetime
     [Theory]
     [InlineData("Excel", "api/storage/reports/v1/export-excel")]
     [InlineData("PDF", "api/storage/reports/v1/export-pdf")]
-    public void Erro_no_relatorio_mostra_o_aviso_e_para_o_carregamento(string botao, string caminho)
+    public void Mes_sem_vendas_mostra_o_aviso_e_nao_trava_os_botoes(string botao, string caminho)
     {
-        Monta().Responde(HttpMethod.Get, caminho, "Ainda não há vendas no mês corrente.", HttpStatusCode.BadRequest);
+        Monta().Responde(HttpMethod.Get, caminho, "Não há vendas em 10/2026.", HttpStatusCode.BadRequest);
         var cut = RenderizaInsights();
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == botao).Click();
+        Botao(cut, botao).Click();
 
         cut.WaitForAssertion(() => Assert.Equal(new[] { "Erro" }, TitulosDosDialogos()));
         Assert.Empty(cut.FindAll(".app-busy"));
         Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "downloadFile");
+        Assert.False(Botao(cut, "Excel").HasAttribute("disabled"));
+        Assert.False(Botao(cut, "PDF").HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("Excel", "Vendas 11-{0}.xlsx")]
+    [InlineData("PDF", "Vendas 11-{0}.pdf")]
+    public async Task O_mes_e_o_ano_escolhidos_vao_na_requisicao_e_no_nome_do_arquivo(string botao, string arquivo)
+    {
+        var anoAnterior = DateTime.Today.Year - 1;
+        var api = Monta()
+            .Responde(HttpMethod.Get, "api/storage/reports/v1/export-excel", "planilha")
+            .Responde(HttpMethod.Get, "api/storage/reports/v1/export-pdf", "pdf");
+        var cut = RenderizaInsights();
+
+        var seletores = cut.FindComponents<MudSelect<int>>();
+        await cut.InvokeAsync(() => seletores.Single(s => s.Instance.Label == "Mês").Instance.ValueChanged.InvokeAsync(11));
+        await cut.InvokeAsync(() => seletores.Single(s => s.Instance.Label == "Ano").Instance.ValueChanged.InvokeAsync(anoAnterior));
+
+        Botao(cut, botao).Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(JSInterop.Invocations, i => i.Identifier == "downloadFile"));
+        Assert.Contains($"?month=11&year={anoAnterior}", api.Consultas);
+        var download = JSInterop.Invocations.Single(i => i.Identifier == "downloadFile");
+        Assert.Equal(string.Format(arquivo, anoAnterior), download.Arguments[0]);
+    }
+
+    [Fact]
+    public void Sem_escolha_o_relatorio_sai_do_mes_corrente()
+    {
+        var api = Monta().Responde(HttpMethod.Get, "api/storage/reports/v1/export-excel", "planilha");
+        var cut = RenderizaInsights();
+
+        Botao(cut, "Excel").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(JSInterop.Invocations, i => i.Identifier == "downloadFile"));
+        Assert.Contains($"?month={DateTime.Today.Month}&year={DateTime.Today.Year}", api.Consultas);
     }
 
     [Fact]
@@ -120,7 +160,7 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         Monta().Responde(HttpMethod.Post, "api/storage/ai/v1/analyse-sales", "Chave do Gemini ausente", HttpStatusCode.BadRequest);
         var cut = RenderizaInsights();
 
-        cut.Find("input").Change("Qual produto vendeu mais?");
+        cut.FindComponent<MudTextField<string>>().Find("input").Change("Qual produto vendeu mais?");
         cut.FindComponent<MudIconButton>().Find("button").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(new[] { "Erro" }, TitulosDosDialogos()));
@@ -134,7 +174,7 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         Monta().Responde(HttpMethod.Post, "api/storage/ai/v1/analyse-sales", "O capacete foi o mais vendido.");
         var cut = RenderizaInsights();
 
-        cut.Find("input").Change("Qual produto vendeu mais?");
+        cut.FindComponent<MudTextField<string>>().Find("input").Change("Qual produto vendeu mais?");
         cut.FindComponent<MudIconButton>().Find("button").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("O capacete foi o mais vendido.", cut.Markup));

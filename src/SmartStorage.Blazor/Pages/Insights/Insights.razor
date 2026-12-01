@@ -17,6 +17,19 @@
     @if (sales is not null && !loading && sales.Count > 0)
     {
         <div class="app-toolbar-actions">
+            <MudSelect T="int" @bind-Value="reportMonth" Label="Mês" Variant="Variant.Outlined" Margin="Margin.Dense" Class="app-report-month" Disabled="loadingReport">
+                @for (var month = 1; month <= 12; month++)
+                {
+                    var value = month;
+                    <MudSelectItem Value="@value">@MonthName(value)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="int" @bind-Value="reportYear" Label="Ano" Variant="Variant.Outlined" Margin="Margin.Dense" Class="app-report-year" Disabled="loadingReport">
+                @foreach (var year in ReportYears)
+                {
+                    <MudSelectItem Value="@year">@year</MudSelectItem>
+                }
+            </MudSelect>
             <MudButton OnClick="ExportPdf" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PictureAsPdf" Color="Color.Secondary" Disabled="loadingReport">PDF</MudButton>
             <MudButton OnClick="ExportExcel" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Archive" Color="Color.Secondary" Disabled="loadingReport">Excel</MudButton>
         </div>
@@ -89,6 +102,16 @@ else
 
     bool loading = false;
     bool loadingReport = false;
+
+    // O mês dos relatórios começa no corrente; os anos oferecidos são os que têm venda, mais o corrente.
+    int reportMonth = DateTime.Today.Month;
+    int reportYear = DateTime.Today.Year;
+
+    private IEnumerable<int> ReportYears => sales
+        .Select(s => s.DateSale.Year)
+        .Append(DateTime.Today.Year)
+        .Distinct()
+        .OrderByDescending(y => y);
 
     //Total sales chart
     private List<ChartSeries> totalSalesSeries = new List<ChartSeries>();
@@ -202,6 +225,9 @@ else
 
     #region Methods
 
+    private static string MonthName(int month)
+        => CultureInfo.GetCultureInfo("pt-BR").TextInfo.ToTitleCase(CultureInfo.GetCultureInfo("pt-BR").DateTimeFormat.GetMonthName(month));
+
     private async Task SendMessage()
     {
         if (string.IsNullOrWhiteSpace(currentInput))
@@ -244,11 +270,11 @@ else
         {
             loadingReport = true;
 
-            var report = await reportService.GenerateExcel();
+            var report = await reportService.GenerateExcel(reportYear, reportMonth);
 
             await js.InvokeVoidAsync(
                 "downloadFile",
-                $"Vendas {DateTime.Now.Month}-{DateTime.Now.Year}.xlsx",
+                $"Vendas {reportMonth}-{reportYear}.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 report
             );
@@ -269,11 +295,11 @@ else
         {
             loadingReport = true;
 
-            var report = await reportService.GeneratePdf();
+            var report = await reportService.GeneratePdf(reportYear, reportMonth);
 
             await js.InvokeVoidAsync(
                 "downloadFile",
-                $"Vendas {DateTime.Now.Month}-{DateTime.Now.Year}.pdf",
+                $"Vendas {reportMonth}-{reportYear}.pdf",
                 "application/pdf",
                 report
             );
