@@ -218,7 +218,7 @@ movimentação com autor e instante.
   corrente como padrão, para tirar o fechamento depois que o mês acabou
 - RF-30 [feito]: tela de Insights com gráficos e um chat que responde
   perguntas sobre as 10 vendas mais recentes pelo Gemini
-- RF-51 [planejado #46]: o Insights é um dashboard do mês escolhido, com
+- RF-51 [feito]: o Insights é um dashboard do mês escolhido, com
   indicadores (faturamento e variação sobre o mês anterior, unidades, ticket
   médio, valor do estoque a custo médio, produtos abaixo do mínimo e ocupação
   média) e gráficos de vendas por dia, produtos mais vendidos em unidades,
@@ -501,6 +501,8 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
 - Relatório pedido só com o mês ou só com o ano: 400 "Período inválido:
   informe mês e ano."; mês fora de 1 a 12: 400 "Mês inválido: informe de 1 a
   12." (RF-50)
+- Dashboard de um mês sem vendas: os números de venda saem zerados e os de
+  estoque aparecem, sem aviso de erro (RF-51)
 - Empresa sem nenhum administrador com e-mail confirmado [planejado #39]: o aviso
   não sai e a falha só é registrada em log, como na RN-29 (RF-48)
 - Chave do Gemini ausente, cota esgotada ou AIAPI fora do ar: o Insights
