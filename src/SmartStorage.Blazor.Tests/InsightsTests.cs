@@ -24,25 +24,35 @@ public class InsightsTests : BunitContext, IAsyncLifetime
 
     private IDialogService _dialogo = null!;
 
-    private ApiFalsa Monta()
+    private const string CaminhoDoDashboard = "api/storage/reports/v1/dashboard";
+
+    private static object Dashboard(int ano, int mes, bool semVendas = false) => new
+    {
+        year = ano,
+        month = mes,
+        revenue = semVendas ? 0m : 1234.5m,
+        revenueChange = semVendas ? (decimal?)null : 12.5m,
+        units = semVendas ? 0 : 18,
+        salesCount = semVendas ? 0 : 4,
+        averageTicket = semVendas ? 0m : 308.63m,
+        stockValue = 8171.86m,
+        productsWithoutCost = 2,
+        productsBelowMinimum = 3,
+        averageOccupancy = 25.4m,
+        dailySales = Enumerable.Range(1, 30).Select(d => new { day = d, revenue = !semVendas && d == 5 ? 1234.5m : 0m, units = !semVendas && d == 5 ? 18 : 0 }),
+        topProductsByUnits = semVendas ? Array.Empty<object>() : new object[] { new { product = "Capacete de Seguranca Branco", units = 18, value = 1234.5m } },
+        topProductsByRevenue = semVendas ? Array.Empty<object>() : new object[] { new { product = "Capacete de Seguranca Branco", units = 18, value = 1234.5m } },
+        otherProductsRevenue = 0m,
+        monthlySales = semVendas ? Array.Empty<object>() : new object[] { new { month = mes, revenue = 1234.5m, soldUnits = 18, returnedUnits = 2 } },
+        shelfOccupancy = new[] { new { shelf = "Prateleira A1", occupancy = 85.2m }, new { shelf = "Prateleira B1", occupancy = 15.3m } },
+        coverage = new[] { new { product = "Trena de Aco 5 Metros", stock = 8, minimumStock = 5, days = 12.4m } },
+        idleCapital = new[] { new { product = "Serra Circular 1400W", units = 3, value = 1500m } },
+    };
+
+    private ApiFalsa Monta(object dashboard = null)
     {
         var api = new ApiFalsa()
-            .Responde(HttpMethod.Get, "api/storage/sales/v1", new[]
-            {
-                new
-                {
-                    id = 1,
-                    idEnter = 3,
-                    productId = 42,
-                    productName = "Capacete de Seguranca Branco",
-                    shelfName = "Prateleira B1",
-                    salePrice = 10.0m,
-                    qntd = 3,
-                    returnedQntd = 0,
-                    saleTotal = 30.0m,
-                    dateSale = DateTime.Now.ToString("s"),
-                },
-            });
+            .Responde(HttpMethod.Get, CaminhoDoDashboard, dashboard ?? Dashboard(DateTime.Today.Year, DateTime.Today.Month));
 
         _dialogo = Substitute.For<IDialogService>();
         var referencia = Substitute.For<IDialogReference>();
@@ -56,7 +66,6 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         Services.AddMudServices();
         Services.AddSingleton(new VariablesExtensions());
         Services.AddSingleton(new Dialogo(_dialogo, new SessionExpiration()));
-        Services.AddSingleton<ISaleService>(new SaleService(http));
         Services.AddSingleton<IReportsService>(new ReportsService(http));
         Services.AddSingleton<IAiService>(new AiService(http));
         AddAuthorization().SetAuthorized("admin");
@@ -88,6 +97,91 @@ public class InsightsTests : BunitContext, IAsyncLifetime
             .Where(c => c.GetMethodInfo().Name == nameof(IDialogService.ShowAsync))
             .Select(c => (string)c.GetArguments()[0]!)
             .ToList();
+
+    [Fact]
+    public void Ao_abrir_pede_o_dashboard_do_mes_corrente_sem_baixar_as_vendas()
+    {
+        var api = Monta();
+        var cut = RenderizaInsights();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".app-kpi")));
+        var dashboard = api.Requisicoes.FindIndex(r => r.Caminho == CaminhoDoDashboard);
+        Assert.Equal($"?month={DateTime.Today.Month}&year={DateTime.Today.Year}", api.Consultas[dashboard]);
+        Assert.DoesNotContain(api.Requisicoes, r => r.Caminho.StartsWith("api/storage/sales"));
+    }
+
+    [Fact]
+    public async Task Trocar_o_mes_e_o_ano_pede_o_dashboard_deles()
+    {
+        var anoAnterior = DateTime.Today.Year - 1;
+        var api = Monta();
+        var cut = RenderizaInsights();
+
+        var seletores = cut.FindComponents<MudSelect<int>>();
+        await cut.InvokeAsync(() => seletores.Single(s => s.Instance.Label == "Mês").Instance.ValueChanged.InvokeAsync(3));
+        await cut.InvokeAsync(() => seletores.Single(s => s.Instance.Label == "Ano").Instance.ValueChanged.InvokeAsync(anoAnterior));
+
+        Assert.Contains($"?month=3&year={DateTime.Today.Year}", api.Consultas);
+        Assert.Equal($"?month=3&year={anoAnterior}", api.Consultas.Last());
+    }
+
+    [Fact]
+    public void O_ano_oferece_o_corrente_e_os_quatro_anteriores()
+    {
+        Monta();
+        var cut = RenderizaInsights();
+
+        var ano = cut.FindComponents<MudSelect<int>>().Single(s => s.Instance.Label == "Ano");
+        var anos = ano.FindComponents<MudSelectItem<int>>().Select(i => i.Instance.Value);
+
+        Assert.Equal(Enumerable.Range(DateTime.Today.Year - 4, 5).Reverse(), anos);
+    }
+
+    [Fact]
+    public void Cards_e_graficos_aparecem_com_os_numeros_do_dashboard()
+    {
+        Monta();
+        var cut = RenderizaInsights();
+
+        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll(".app-kpi").Count));
+        var cards = cut.FindAll(".app-kpi").Select(c => c.TextContent).ToList();
+        Assert.Contains(cards, c => c.Contains("Faturamento") && c.Contains("R$ 1.234,50") && c.Contains("+12,5% sobre o mês anterior"));
+        Assert.Contains(cards, c => c.Contains("Unidades vendidas") && c.Contains("18") && c.Contains("em 4 vendas"));
+        Assert.Contains(cards, c => c.Contains("Valor do estoque") && c.Contains("R$ 8.171,86") && c.Contains("2 produtos com saldo sem custo"));
+        Assert.Contains(cards, c => c.Contains("Abaixo do mínimo") && c.Contains("3"));
+        Assert.Contains(cards, c => c.Contains("Ocupação média") && c.Contains("25,4%"));
+        Assert.Equal(8, cut.FindAll(".app-insights-grid .mud-chart").Count);
+        Assert.Contains("Taxa de devolução no ano: 10,0%", cut.Markup);
+        Assert.Contains("(12 d)", cut.Markup);
+    }
+
+    [Fact]
+    public void Mes_sem_vendas_mostra_os_cards_zerados_e_o_estoque()
+    {
+        Monta(Dashboard(DateTime.Today.Year, 9, semVendas: true));
+        var cut = RenderizaInsights();
+
+        cut.WaitForAssertion(() => Assert.Contains("Sem vendas no mês anterior", cut.Markup));
+        Assert.Contains($"Sem vendas em 09/{DateTime.Today.Year}.", cut.Markup);
+        Assert.Contains("R$ 8.171,86", cut.Markup);
+        // Só os de estoque: ocupação, cobertura e capital parado.
+        Assert.Equal(3, cut.FindAll(".app-insights-grid .mud-chart").Count);
+    }
+
+    [Fact]
+    public void Erro_do_dashboard_aparece_sem_travar_a_tela()
+    {
+        var api = Monta();
+        api.Responde(HttpMethod.Get, CaminhoDoDashboard, "Mês inválido: informe de 1 a 12.", HttpStatusCode.BadRequest);
+        var cut = RenderizaInsights();
+
+        cut.WaitForAssertion(() => Assert.Equal(new[] { "Erro" }, TitulosDosDialogos()));
+        Assert.Contains("Não foi possível carregar as estatísticas", cut.Markup);
+        Assert.Empty(cut.FindAll(".app-busy"));
+        Assert.All(cut.FindComponents<MudSelect<int>>(), s => Assert.False(s.Instance.Disabled));
+        Assert.False(Botao(cut, "Excel").HasAttribute("disabled"));
+        Assert.False(cut.FindComponent<MudIconButton>().Find("button").HasAttribute("disabled"));
+    }
 
     [Theory]
     [InlineData("Excel", "api/storage/reports/v1/export-excel")]

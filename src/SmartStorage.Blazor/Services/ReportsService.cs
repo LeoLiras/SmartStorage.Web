@@ -1,5 +1,6 @@
 ﻿using SmartStorage.Blazor.Services.IServices;
 using SmartStorage.Blazor.Utils.API;
+using SmartStorage_Shared.VO;
 
 namespace SmartStorage.Blazor.Services
 {
@@ -42,6 +43,13 @@ namespace SmartStorage.Blazor.Services
                 throw new ApiException((int)response.StatusCode, await response.Content.ReadAsStringAsync());
 
             return await response.Content.ReadAsByteArrayAsync();
+        }
+
+        public async Task<DashboardVO> GetDashboard(int year, int month)
+        {
+            var response = await _client.GetAsync($"{BasePath}/dashboard?month={month}&year={year}");
+
+            return await response.ReadApiAsync<DashboardVO>();
         }
 
         #endregion

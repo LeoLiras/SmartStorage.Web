@@ -665,9 +665,67 @@ code {
 
 .app-insights-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     align-items: start;
+}
+
+.app-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+}
+
+.app-kpi {
+    display: grid;
+    gap: 4px;
+    padding: 16px;
+    background: #121A33;
+    border: 1px solid #243056;
+    border-radius: 12px;
+}
+
+.app-kpi-label {
+    font-size: .8rem;
+    color: #9BA3C4;
+}
+
+.app-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #E7E9F5;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-kpi-note {
+    font-size: .78rem;
+    color: #9BA3C4;
+}
+
+.app-kpi-up {
+    color: #34D399;
+}
+
+.app-kpi-down {
+    color: #F87171;
+}
+
+.app-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.app-panel-note,
+.app-chart-empty {
+    color: #9BA3C4;
+}
+
+.app-chart-empty {
+    padding: 24px 0;
+    text-align: center;
 }
 
 .app-insights-grid .mud-chart {
