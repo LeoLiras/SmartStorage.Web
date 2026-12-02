@@ -156,6 +156,28 @@ public class InsightsTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void Cada_barra_leva_o_nome_completo_ao_tooltip_e_o_eixo_mostra_so_o_codigo_da_prateleira()
+    {
+        Monta();
+        var cut = RenderizaInsights();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".app-kpi")));
+
+        var graficos = cut.FindComponents<MudChart>();
+        var series = graficos.SelectMany(g => g.Instance.ChartSeries ?? new()).ToList();
+
+        // Saldo 8 com mínimo 5: a parte até o mínimo e a que passa dele, com o nome inteiro.
+        var trena = series.Where(s => s.Name == "Trena de Aco 5 Metros").ToList();
+        Assert.Equal(new[] { 5d, 3d }, trena.Select(s => s.Data[0]));
+        Assert.All(trena, s => Assert.Equal("{{SERIES_NAME}}", s.DataMarkerTooltipTitleFormat));
+        Assert.Equal("saldo 8 · mínimo 5 · 12 dias", trena[0].DataMarkerTooltipSubtitleFormat);
+
+        var ocupacao = graficos.Single(g => g.Instance.ChartSeries?.Any(s => s.Name == "Prateleira A1") == true);
+        Assert.Equal(new[] { "A1", "B1" }, ocupacao.Instance.XAxisLabels);
+        Assert.Equal(new[] { "#F87171", "#6D4AFF" }, ocupacao.Instance.ChartOptions.ChartPalette);
+        Assert.Contains(series, s => s.Name == "Serra Circular 1400W" && s.DataMarkerTooltipSubtitleFormat == "R$ 1.500,00 · 3 un.");
+    }
+
+    [Fact]
     public void Mes_sem_vendas_mostra_os_cards_zerados_e_o_estoque()
     {
         Monta(Dashboard(DateTime.Today.Year, 9, semVendas: true));

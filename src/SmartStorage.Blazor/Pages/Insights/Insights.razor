@@ -138,7 +138,7 @@ else
             }
             else
             {
-                <MudChart ChartType="ChartType.Bar" ChartSeries="@topUnitsSeries" XAxisLabels="@topUnitsLabels" ChartOptions="@chartOptions" Width="100%" Height="300px" />
+                <MudChart ChartType="ChartType.StackedBar" ChartSeries="@topUnitsSeries" XAxisLabels="@topUnitsLabels" AxisChartOptions="@namedAxis" ChartOptions="@itemOptions" Width="100%" Height="300px" />
             }
         </section>
 
@@ -163,6 +163,7 @@ else
             }
             else
             {
+                <MudText Typo="Typo.body2" Class="app-panel-note">Em vermelho, as prateleiras acima de @OccupancyAlert.ToString("0", PtBr)% do teto útil.</MudText>
                 <MudChart ChartType="ChartType.StackedBar" ChartSeries="@occupancySeries" XAxisLabels="@occupancyLabels" ChartOptions="@occupancyOptions" Width="100%" Height="300px" />
             }
         </section>
@@ -175,8 +176,8 @@ else
             }
             else
             {
-                <MudText Typo="Typo.body2" Class="app-panel-note">Saldo e estoque mínimo, na ordem da menor cobertura; entre parênteses, os dias que o saldo dura no ritmo dos últimos 30 dias.</MudText>
-                <MudChart ChartType="ChartType.Bar" ChartSeries="@coverageSeries" XAxisLabels="@coverageLabels" ChartOptions="@chartOptions" Width="100%" Height="300px" />
+                <MudText Typo="Typo.body2" Class="app-panel-note">Saldo na ordem da menor cobertura: em âmbar, a parte até o estoque mínimo; em roxo, o que passa dele. Entre parênteses, os dias que o saldo dura no ritmo dos últimos 30 dias.</MudText>
+                <MudChart ChartType="ChartType.StackedBar" ChartSeries="@coverageSeries" XAxisLabels="@coverageLabels" AxisChartOptions="@namedAxis" ChartOptions="@coverageOptions" Width="100%" Height="300px" />
             }
         </section>
 
@@ -189,7 +190,7 @@ else
             else
             {
                 <MudText Typo="Typo.body2" Class="app-panel-note">Maior valor em estoque a custo médio. @WithoutCostNote</MudText>
-                <MudChart ChartType="ChartType.Bar" ChartSeries="@idleCapitalSeries" XAxisLabels="@idleCapitalLabels" ChartOptions="@chartOptions" Width="100%" Height="300px" />
+                <MudChart ChartType="ChartType.StackedBar" ChartSeries="@idleCapitalSeries" XAxisLabels="@idleCapitalLabels" AxisChartOptions="@namedAxis" ChartOptions="@itemOptions" Width="100%" Height="300px" />
             }
         </section>
     </div>
@@ -274,9 +275,31 @@ else
         ChartPalette = ["#6D4AFF", "#A78BFF", "#60A5FA", "#34D399", "#FBBF24", "#F87171"]
     };
 
-    private readonly ChartOptions occupancyOptions = new()
+    private const string BarColor = "#6D4AFF";
+    private const string AlertColor = "#F87171";
+
+    // Nos gráficos por item, cada barra é uma série com o nome completo, que o MudChart só põe
+    // no tooltip pelo nome da série; a legenda listaria os itens, então sai.
+    private readonly ChartOptions itemOptions = new()
     {
-        ChartPalette = ["#6D4AFF", "#F87171"]
+        ShowLegend = false,
+        ChartPalette = [BarColor]
+    };
+
+    // A paleta é por série, e as séries alternam a parte até o mínimo e a que passa dele.
+    private readonly ChartOptions coverageOptions = new()
+    {
+        ShowLegend = false,
+        ChartPalette = ["#FBBF24", BarColor]
+    };
+
+    private ChartOptions occupancyOptions = new();
+
+    // Nomes de produto inclinados no eixo, para dez deles caberem sem se sobrepor.
+    private readonly AxisChartOptions namedAxis = new()
+    {
+        XAxisLabelRotation = 30,
+        LabelExtraHeight = 50,
     };
 
     private string NoSalesInMonth => $"Sem vendas em {dashboard.Month:00}/{dashboard.Year}.";
@@ -349,6 +372,34 @@ else
     private static string Short(string text)
         => text.Length <= LabelLength ? text : text[..(LabelLength - 1)] + "…";
 
+    // "Prateleira A1 - Ferramentas Elétricas" vira "A1": com dez prateleiras, mais que o código
+    // se sobrepõe no eixo, e o nome inteiro fica no tooltip.
+    private static string ShelfCode(string shelf)
+    {
+        var code = shelf.StartsWith("Prateleira ", StringComparison.OrdinalIgnoreCase) ? shelf["Prateleira ".Length..] : shelf;
+        var dash = code.IndexOf(" - ", StringComparison.Ordinal);
+
+        return Short(dash > 0 ? code[..dash] : code);
+    }
+
+    /// <summary>
+    /// Uma série por barra, com o valor só na posição do item, para o tooltip mostrar o nome
+    /// completo (o nome da série) e o detalhe já formatado.
+    /// </summary>
+    private static ChartSeries ItemSeries(int index, int count, string name, double value, string detail)
+    {
+        var data = new double[count];
+        data[index] = value;
+
+        return new ChartSeries
+        {
+            Name = name,
+            Data = data,
+            DataMarkerTooltipTitleFormat = "{{SERIES_NAME}}",
+            DataMarkerTooltipSubtitleFormat = detail,
+        };
+    }
+
     private async Task LoadDashboard()
     {
         try
@@ -401,33 +452,45 @@ else
 
         BuildDailySeries();
 
-        topUnitsSeries = new()
-        {
-            new ChartSeries { Name = "Unidades", Data = dashboard.TopProductsByUnits.Select(p => (double)p.Units).ToArray() },
-        };
+        var top = dashboard.TopProductsByUnits;
+        topUnitsSeries = top
+            .Select((p, i) => ItemSeries(i, top.Count, p.Product, p.Units, $"{p.Units.ToString("N0", PtBr)} un. · {p.Value.ToString("C", PtBr)}"))
+            .ToList();
         topUnitsLabels = dashboard.TopProductsByUnits.Select(p => Short(p.Product)).ToArray();
 
-        // Duas séries empilhadas, uma por faixa, para a prateleira acima do alerta sair em outra cor.
-        occupancySeries = new()
+        var shelves = dashboard.ShelfOccupancy;
+        occupancySeries = shelves
+            .Select((s, i) => ItemSeries(i, shelves.Count, s.Shelf, Math.Round((double)s.Occupancy, 1), $"{s.Occupancy.ToString("0.0", PtBr)}% do teto útil"))
+            .ToList();
+        // A cor sai da paleta, que é por série: cada prateleira recebe a da sua faixa.
+        occupancyOptions = new()
         {
-            new ChartSeries { Name = $"Até {OccupancyAlert:0}%", Data = dashboard.ShelfOccupancy.Select(s => s.Occupancy > OccupancyAlert ? 0 : Math.Round((double)s.Occupancy, 1)).ToArray() },
-            new ChartSeries { Name = $"Acima de {OccupancyAlert:0}%", Data = dashboard.ShelfOccupancy.Select(s => s.Occupancy > OccupancyAlert ? Math.Round((double)s.Occupancy, 1) : 0).ToArray() },
+            ShowLegend = false,
+            ChartPalette = shelves.Select(s => s.Occupancy > OccupancyAlert ? AlertColor : BarColor).ToArray(),
         };
-        occupancyLabels = dashboard.ShelfOccupancy.Select(s => Short(s.Shelf)).ToArray();
+        occupancyLabels = shelves.Select(s => ShelfCode(s.Shelf)).ToArray();
 
-        coverageSeries = new()
-        {
-            new ChartSeries { Name = "Saldo", Data = dashboard.Coverage.Select(c => (double)c.Stock).ToArray() },
-            new ChartSeries { Name = "Estoque mínimo", Data = dashboard.Coverage.Select(c => (double)c.MinimumStock).ToArray() },
-        };
+        var coverage = dashboard.Coverage;
+        coverageSeries = coverage
+            .SelectMany((c, i) =>
+            {
+                var detail = $"saldo {c.Stock.ToString("N0", PtBr)} · mínimo {c.MinimumStock.ToString("N0", PtBr)} · {Math.Floor(c.Days).ToString("N0", PtBr)} dias";
+
+                return new[]
+                {
+                    ItemSeries(i, coverage.Count, c.Product, Math.Min(c.Stock, c.MinimumStock), detail),
+                    ItemSeries(i, coverage.Count, c.Product, Math.Max(c.Stock - c.MinimumStock, 0), detail),
+                };
+            })
+            .ToList();
         coverageLabels = dashboard.Coverage
             .Select(c => $"{Short(c.Product)} ({Math.Floor(c.Days).ToString("N0", PtBr)} d)")
             .ToArray();
 
-        idleCapitalSeries = new()
-        {
-            new ChartSeries { Name = "Valor (R$)", Data = dashboard.IdleCapital.Select(p => (double)p.Value).ToArray() },
-        };
+        var idle = dashboard.IdleCapital;
+        idleCapitalSeries = idle
+            .Select((p, i) => ItemSeries(i, idle.Count, p.Product, (double)p.Value, $"{p.Value.ToString("C", PtBr)} · {p.Units.ToString("N0", PtBr)} un."))
+            .ToList();
         idleCapitalLabels = dashboard.IdleCapital.Select(p => Short(p.Product)).ToArray();
     }
 

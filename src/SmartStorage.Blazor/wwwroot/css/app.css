@@ -667,7 +667,8 @@ code {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-    align-items: start;
+    /* Os painéis de uma linha ficam da mesma altura, sem vão sob o mais baixo. */
+    align-items: stretch;
 }
 
 .app-kpi-grid {
