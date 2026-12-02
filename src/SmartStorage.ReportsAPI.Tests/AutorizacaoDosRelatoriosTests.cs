@@ -14,14 +14,14 @@ public class AutorizacaoDosRelatoriosTests
         .Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any());
 
     [Fact]
-    public void O_controller_expoe_os_dois_exports()
+    public void O_controller_expoe_os_dois_exports_e_o_dashboard()
     {
         var rotas = Actions()
             .SelectMany(m => m.GetCustomAttributes<HttpMethodAttribute>())
             .Select(a => a.Template)
             .OrderBy(t => t);
 
-        Assert.Equal(new[] { "export-excel", "export-pdf" }, rotas);
+        Assert.Equal(new[] { "dashboard", "export-excel", "export-pdf" }, rotas);
     }
 
     [Fact]

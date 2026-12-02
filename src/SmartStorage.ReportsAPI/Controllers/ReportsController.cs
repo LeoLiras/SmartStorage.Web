@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SmartStorage.ReportsAPI.Repository;
 using SmartStorage.ReportsAPI.Repository.IRepository;
 using SmartStorage.Shared.Auth;
+using SmartStorage_Shared.VO;
 
 namespace SmartStorage.ReportsAPI.Controllers
 {
@@ -16,13 +17,16 @@ namespace SmartStorage.ReportsAPI.Controllers
 
         private readonly IReportRepository _reportRepository;
 
+        private readonly IDashboardRepository _dashboardRepository;
+
         #endregion
 
         #region Constructors
 
-        public ReportsController(IReportRepository reportRepository)
+        public ReportsController(IReportRepository reportRepository, IDashboardRepository dashboardRepository)
         {
             _reportRepository = reportRepository;
+            _dashboardRepository = dashboardRepository;
         }
 
         #endregion
@@ -54,6 +58,15 @@ namespace SmartStorage.ReportsAPI.Controllers
                 "application/pdf",
                 $"Vendas {selectedMonth}-{selectedYear}.pdf"
             );
+        }
+
+        [Authorize]
+        [HttpGet("dashboard")]
+        public async Task<ActionResult<DashboardVO>> GetDashboard([FromQuery] int? year, [FromQuery] int? month)
+        {
+            var (selectedYear, selectedMonth) = ReportPeriod.Resolve(month, year, DateTime.Today);
+
+            return Ok(await _dashboardRepository.GetDashboard(selectedYear, selectedMonth, DateTime.Today));
         }
 
         #endregion

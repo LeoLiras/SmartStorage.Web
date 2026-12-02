@@ -1588,6 +1588,42 @@
             "description": "Gera o relatório em PDF do mês corrente, ou do mês e ano informados juntos em month e year. Só um dos dois responde 400 \"Período inválido: informe mês e ano.\", mês fora de 1 a 12 responde 400 \"Mês inválido: informe de 1 a 12.\", e mês sem vendas responde 400 \"Não há vendas em MM/AAAA.\". Papel exigido: qualquer usuário autenticado."
           },
           "response": []
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/storage/reports/v1/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storage",
+                "reports",
+                "v1",
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "11",
+                  "description": "Mês, de 1 a 12. Vai junto com year; sem os dois, sai o mês corrente.",
+                  "disabled": true
+                },
+                {
+                  "key": "year",
+                  "value": "2026",
+                  "description": "Ano. Vai junto com month.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Devolve o DashboardVO das Estatísticas: os indicadores e as séries de venda do mês corrente, ou do mês e ano informados juntos em month e year, líquidos de devolução, e os de estoque como estão hoje (valor a custo médio, abaixo do mínimo, ocupação, cobertura dos últimos 30 dias e capital parado). Mês sem vendas responde 200 com as vendas zeradas. Só um dos dois responde 400 \"Período inválido: informe mês e ano.\", e mês fora de 1 a 12 responde 400 \"Mês inválido: informe de 1 a 12.\". Papel exigido: qualquer usuário autenticado."
+          },
+          "response": []
         }
       ]
     },

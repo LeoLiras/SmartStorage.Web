@@ -1,15 +1,20 @@
+using Microsoft.EntityFrameworkCore;
+using SmartStorage.ReportsAPI.Repository.IRepository;
+using SmartStorage_API.Model.Context;
 using SmartStorage_Shared.Model;
 using SmartStorage_Shared.VO;
 
 namespace SmartStorage.ReportsAPI.Repository
 {
     /// <summary>
-    /// As agregações do dashboard, sem banco e sem relógio: quem chama entrega as vendas, os
-    /// produtos com as entradas e as prateleiras com as entradas e os produtos, e diz o dia de
-    /// hoje. As vendas precisam cobrir o ano escolhido, o mês anterior a ele e os últimos 30 dias.
+    /// O dashboard do Insights. <see cref="GetDashboard"/> lê do banco só as colunas que as
+    /// contas usam; as contas são estáticas, sem banco e sem relógio, para os testes rodarem em
+    /// memória.
     /// </summary>
-    public static class DashboardRepository
+    public class DashboardRepository : IDashboardRepository
     {
+        #region Properties
+
         public const int CoverageWindowDays = 30;
 
         public const int TopProductsByUnitsCount = 10;
@@ -20,9 +25,75 @@ namespace SmartStorage.ReportsAPI.Repository
 
         public const int IdleCapitalCount = 10;
 
+        private readonly SmartStorageContext _context;
+
+        #endregion
+
+        #region Constructors
+
+        public DashboardRepository(SmartStorageContext context)
+        {
+            _context = context;
+        }
+
+        #endregion
+
+        #region Methods
+
         /// <summary>
-        /// Monta o dashboard inteiro: os indicadores e as séries de venda do mês e do ano
-        /// escolhidos, e os de estoque como estão hoje. É o ponto que o endpoint chama.
+        /// Lê as vendas, os produtos e as prateleiras e monta o dashboard do mês e do ano
+        /// escolhidos. Mês sem vendas não é recusado: as vendas saem zeradas e o estoque aparece.
+        /// </summary>
+        public async Task<DashboardVO> GetDashboard(int year, int month, DateTime today)
+        {
+            // Projeção em vez de Include: o Include traria a imagem de cada produto.
+            var sales = await SalesNeeded(_context.Sales.AsNoTracking(), year, month, today)
+                .Select(s => new Sale
+                {
+                    SalDateSale = s.SalDateSale,
+                    SalQntd = s.SalQntd,
+                    SalReturnedQntd = s.SalReturnedQntd,
+                    SalPrice = s.SalPrice,
+                    Enter = new Enter
+                    {
+                        EntProId = s.Enter.EntProId,
+                        Product = new Product { ProId = s.Enter.Product.ProId, ProName = s.Enter.Product.ProName },
+                    },
+                })
+                .ToListAsync();
+
+            var products = await _context.Products
+                .AsNoTracking()
+                .Select(p => new Product
+                {
+                    ProId = p.ProId,
+                    ProName = p.ProName,
+                    ProQntd = p.ProQntd,
+                    ProCusto = p.ProCusto,
+                    ProMinimumStock = p.ProMinimumStock,
+                    Enters = p.Enters.Select(e => new Enter { EntQntd = e.EntQntd }).ToList(),
+                })
+                .ToListAsync();
+
+            var shelves = await _context.Shelves
+                .AsNoTracking()
+                .Select(s => new Shelf
+                {
+                    SheName = s.SheName,
+                    SheVolume = s.SheVolume,
+                    Enters = s.Enters
+                        .Select(e => new Enter { EntQntd = e.EntQntd, Product = new Product { ProVolume = e.Product.ProVolume } })
+                        .ToList(),
+                })
+                .ToListAsync();
+
+            return Build(year, month, today, sales, products, shelves);
+        }
+
+        /// <summary>
+        /// Monta o dashboard inteiro a partir do que já foi lido: os indicadores e as séries de
+        /// venda do mês e do ano escolhidos, e os de estoque como estão hoje. As vendas precisam
+        /// cobrir o que <see cref="SalesNeeded"/> seleciona.
         /// </summary>
         public static DashboardVO Build(int year, int month, DateTime today, IEnumerable<Sale> sales, IEnumerable<Product> products, IEnumerable<Shelf> shelves)
         {
@@ -224,6 +295,27 @@ namespace SmartStorage.ReportsAPI.Repository
             => products.Count(p => p.ProMinimumStock > 0 && StockOf(p) < p.ProMinimumStock);
 
         /// <summary>
+        /// As vendas que o dashboard usa: as do ano escolhido, as do mês anterior a ele (que
+        /// pode ser dezembro do ano anterior) e as dos últimos 30 dias até hoje, para a
+        /// cobertura. Sobre IQueryable para o EF traduzir a mesma expressão que os testes rodam
+        /// em memória.
+        /// </summary>
+        public static IQueryable<Sale> SalesNeeded(IQueryable<Sale> sales, int year, int month, DateTime today)
+        {
+            var yearStart = new DateTime(year, 1, 1);
+            var yearEnd = yearStart.AddYears(1);
+            var previousStart = new DateTime(year, month, 1).AddMonths(-1);
+            var previousEnd = previousStart.AddMonths(1);
+            var windowStart = today.Date.AddDays(-(CoverageWindowDays - 1));
+            var windowEnd = today.Date.AddDays(1);
+
+            return sales.Where(s =>
+                (s.SalDateSale >= yearStart && s.SalDateSale < yearEnd)
+                || (s.SalDateSale >= previousStart && s.SalDateSale < previousEnd)
+                || (s.SalDateSale >= windowStart && s.SalDateSale < windowEnd));
+        }
+
+        /// <summary>
         /// Se a venda é do mês e do ano informados.
         /// </summary>
         private static bool IsIn(Sale sale, int year, int month)
@@ -241,5 +333,7 @@ namespace SmartStorage.ReportsAPI.Repository
                     Units = g.Sum(Net),
                     Value = Revenue(g),
                 });
+
+        #endregion
     }
 }

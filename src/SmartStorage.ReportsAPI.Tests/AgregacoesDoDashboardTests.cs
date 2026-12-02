@@ -237,4 +237,24 @@ public class AgregacoesDoDashboardTests
         Assert.Equal(new[] { ("A1", 40m), ("A2", 0m) }, ocupacao.Select(s => (s.Shelf, s.Occupancy)));
         Assert.Equal(20m, dashboard.AverageOccupancy);
     }
+    [Fact]
+    public void A_leitura_traz_o_ano_escolhido_o_mes_anterior_e_os_ultimos_30_dias()
+    {
+        var vendas = new[]
+        {
+            Venda(Martelo, new DateTime(2025, 12, 31, 23, 59, 0), 1), // mês anterior a janeiro
+            Venda(Martelo, new DateTime(2025, 11, 30), 2),           // antes do mês anterior
+            Venda(Martelo, new DateTime(2026, 1, 1), 3),             // ano escolhido
+            Venda(Martelo, new DateTime(2026, 12, 31, 23, 59, 0), 4),
+            Venda(Martelo, new DateTime(2027, 1, 1), 5),             // ano seguinte
+        }.ToList();
+        var hoje = new DateTime(2027, 3, 10, 9, 0, 0);
+        vendas.Add(Venda(Martelo, new DateTime(2027, 2, 9), 6));        // 29 dias antes de hoje
+        vendas.Add(Venda(Martelo, new DateTime(2027, 2, 8, 23, 59, 0), 7)); // 30 dias antes
+        vendas.Add(Venda(Martelo, new DateTime(2027, 3, 10, 22, 0, 0), 8)); // hoje, depois da hora
+
+        var lidas = DashboardRepository.SalesNeeded(vendas.AsQueryable(), 2026, 1, hoje).Select(s => s.SalQntd);
+
+        Assert.Equal(new[] { 1, 3, 4, 6, 8 }, lidas);
+    }
 }
