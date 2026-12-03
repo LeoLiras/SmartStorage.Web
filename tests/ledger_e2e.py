@@ -2420,17 +2420,24 @@ def ct58(ctx):
            % (hoje, amanha, antes_do_limite, ontem, hoje))
 
 
-_PREFIXO_USUARIO_CT59 = "zz_ensaio_ct59_"
-_SENHA_CT59 = "Ensaio@123"
-# CNPJ de exemplo com os digitos verificadores certos, diferente do da empresa padrao.
+_PREFIXO_USUARIO_EMPRESA = "zz_ensaio_emp_"
+_SENHA_EMPRESA = "Ensaio@123"
+# CNPJs de exemplo com os digitos verificadores certos, diferentes do da empresa padrao.
 _CNPJ_CT59 = "11444777000161"
+_CNPJ_CT60 = "22233344000183"
 
 
-def _desfaz_empresas_de_teste():
-    """Volta para a empresa padrao o que o CT-59 passou para a empresa de teste, e so entao
-    apaga o usuario e a empresa: produto e prateleira saem depois pela limpeza de sempre."""
+def _desfaz_empresas_de_teste(admin):
+    """Volta para a empresa padrao o que o CT-59 e o CT-60 puseram nas empresas de teste, e so
+    entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
+    sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
+    roteiro, porque o ledger e a nota nao deixam apagar o autor."""
     alvo = "SELECT ComId FROM dbo.Company WHERE ComName LIKE '%s%%'" % PREFIXO.replace("'", "''")
     sql("SET XACT_ABORT ON; BEGIN TRAN; "
+        "UPDATE dbo.ProductStockMovement SET PsmUseId = %(admin)d WHERE PsmUseId IN "
+        "(SELECT id FROM dbo.[User] WHERE UseUsername LIKE '%(usuario)s%%'); "
+        "UPDATE dbo.Invoice SET InvUseId = %(admin)d WHERE InvUseId IN "
+        "(SELECT id FROM dbo.[User] WHERE UseUsername LIKE '%(usuario)s%%'); "
         "DELETE FROM dbo.[User] WHERE UseUsername LIKE '%(usuario)s%%'; "
         "UPDATE dbo.[User] SET UseComId = 1 WHERE UseComId IN (%(alvo)s); "
         "UPDATE dbo.Product SET ProComId = 1 WHERE ProComId IN (%(alvo)s); "
@@ -2438,7 +2445,7 @@ def _desfaz_empresas_de_teste():
         "UPDATE dbo.Employee SET EmpComId = 1 WHERE EmpComId IN (%(alvo)s); "
         "UPDATE dbo.Invoice SET InvComId = 1 WHERE InvComId IN (%(alvo)s); "
         "DELETE FROM dbo.Company WHERE ComId IN (%(alvo)s); "
-        "COMMIT" % {"alvo": alvo, "usuario": _PREFIXO_USUARIO_CT59})
+        "COMMIT" % {"alvo": alvo, "usuario": _PREFIXO_USUARIO_EMPRESA, "admin": admin})
 
 
 def _ids(token, caminho):
@@ -2450,9 +2457,9 @@ def _ids(token, caminho):
 
 @caso("CT-59", "Cada empresa so enxerga os proprios dados pelo gateway")
 def ct59(ctx):
-    _desfaz_empresas_de_teste()
+    _desfaz_empresas_de_teste(ctx.usuario)
     nome = "%s %s CT59" % (PREFIXO, EXECUCAO)
-    username = _PREFIXO_USUARIO_CT59 + EXECUCAO
+    username = _PREFIXO_USUARIO_EMPRESA + "59_" + EXECUCAO
     colaborador = None
     try:
         empresa = int(sql("INSERT INTO dbo.Company (ComName, ComCnpj, ComDateRegister, ComActive) "
@@ -2477,7 +2484,7 @@ def ct59(ctx):
             raise Erro("pre-condicao falhou: venda recusada")
         venda = int(sql("SELECT MAX(SalId) FROM dbo.Sale WHERE SalEntId=%d" % entrada)[0][0])
         status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-            "username": username, "password": _SENHA_CT59, "fullname": nome, "type": 1})
+            "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
         if status != 200:
             raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
                        % (status, _mensagem(corpo)))
@@ -2497,7 +2504,7 @@ def ct59(ctx):
             "vendas": ("/api/storage/sales/v1", "/api/storage/sales/v1/%d", venda),
             "usuarios": ("/api/auth/v1", "/api/auth/v1/%d", usuario),
         }
-        token_outra = entrar(username, _SENHA_CT59)
+        token_outra = entrar(username, _SENHA_EMPRESA)
         for entidade, (lista, detalhe, alvo) in da_outra.items():
             # A empresa padrao nao ve o da outra, nem na lista nem pelo id.
             padrao = _ids(ctx.token, lista)
@@ -2521,10 +2528,95 @@ def ct59(ctx):
         R.nota("empresa %d: produto %d, prateleira %d, colaborador %d, entrada %d, venda %d e usuario %d"
                % (empresa, pid, prateleira, colaborador, entrada, venda, usuario))
     finally:
-        _desfaz_empresas_de_teste()
+        _desfaz_empresas_de_teste(ctx.usuario)
         if colaborador is not None:
             # O produto sai so na limpeza do fim; ate la, volta ao colaborador do roteiro para o
             # de teste poder sair agora.
+            sql("UPDATE dbo.Product SET ProEmpId=%s WHERE ProEmpId=%d"
+                % ("NULL" if ctx.funcionario is None else int(ctx.funcionario), colaborador))
+            _apaga_colaboradores_de_teste()
+
+
+def _empresa_gravada(tabela, coluna, chave, valor):
+    linhas = sql("SELECT %s FROM dbo.%s WHERE %s = %s" % (coluna, tabela, chave, valor))
+    return int(linhas[0][0]) if linhas else None
+
+
+@caso("CT-60", "O que cada empresa cria fica nela, mesmo com outra empresa no corpo")
+def ct60(ctx):
+    _desfaz_empresas_de_teste(ctx.usuario)
+    nome = "%s %s CT60" % (PREFIXO, EXECUCAO)
+    username = _PREFIXO_USUARIO_EMPRESA + "60_" + EXECUCAO
+    colaborador = None
+    try:
+        empresa = int(sql("INSERT INTO dbo.Company (ComName, ComCnpj, ComDateRegister, ComActive) "
+                          "OUTPUT INSERTED.ComId VALUES ('%s', '%s', GETDATE(), 1)"
+                          % (nome.replace("'", "''"), _CNPJ_CT60))[0][0])
+        # O usuario e o unico que muda de empresa no banco: nao ha rota que escolha a empresa.
+        status, corpo = ctx.api("POST", "/api/auth/v1/create", {
+            "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
+        if status != 200:
+            raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
+                       % (status, _mensagem(corpo)))
+        sql("UPDATE dbo.[User] SET UseComId=%d WHERE id=%d" % (empresa, id_do_usuario(username)))
+        token = entrar(username, _SENHA_EMPRESA)
+
+        def cria(caminho, corpo):
+            status, resposta = http("POST", caminho, corpo, token)
+            if status != 200:
+                raise Erro("a outra empresa nao criou em %s (HTTP %s): %s" % (caminho, status, _mensagem(resposta)))
+            return resposta
+
+        # Cada corpo diz que o registro e da empresa padrao, pelos nomes que a coluna poderia ter.
+        da_padrao = {"comId": 1, "companyId": 1}
+        agora = datetime.now().isoformat()
+        colaborador = cria("/api/storage/employees/v1", dict(da_padrao, empComId=1, name=nome,
+                           rg="CT60" + EXECUCAO, cpf=EXECUCAO + "0", dateRegister=agora))["id"]
+        prateleira = cria("/api/storage/shelf/v1", dict(da_padrao, sheComId=1, name=nome,
+                          dataRegister=agora, volume=10))["id"]
+        # O POST de produto devolve id 0; o id sai do banco, como no cria_produto.
+        cria("/api/storage/products/v1", dict(da_padrao, proComId=1, name=nome, descricao=DESCRICAO,
+             dateRegister=agora, qntd=0, minimumStock=0, volume=0.01, employeeId=colaborador, proImage=None))
+        produto = _id_pelo_nome(ctx, nome)
+        usuario_novo = _PREFIXO_USUARIO_EMPRESA + "60b_" + EXECUCAO
+        cria("/api/auth/v1/create", dict(da_padrao, useComId=1, username=usuario_novo,
+             password=_SENHA_EMPRESA, fullname=nome, type=0))
+        xml, chave, _ = _nota([(None, "Item CT60", "UN", 2, 10.0)])
+        cria("/api/storage/invoices/v1", dict(da_padrao, invComId=1, xml=xml,
+             items=[_item_existente(1, produto, 1, 2)]))
+
+        # E o caminho inverso: a empresa padrao mandando a outra no corpo.
+        status, corpo = ctx.api("POST", "/api/storage/products/v1", {
+            "comId": empresa, "companyId": empresa, "proComId": empresa, "name": nome + " da padrao",
+            "descricao": DESCRICAO, "dateRegister": agora, "qntd": 0, "minimumStock": 0,
+            "volume": 0.01, "employeeId": ctx.funcionario, "proImage": None})
+        if status != 200:
+            raise Erro("a empresa padrao nao criou o produto (HTTP %s): %s" % (status, _mensagem(corpo)))
+        do_padrao = _id_pelo_nome(ctx, nome + " da padrao")
+
+        gravadas = {
+            "colaborador": _empresa_gravada("Employee", "EmpComId", "EmpId", colaborador),
+            "prateleira": _empresa_gravada("Shelf", "SheComId", "SheId", prateleira),
+            "produto": _empresa_gravada("Product", "ProComId", "ProId", produto),
+            "usuario": _empresa_gravada("[User]", "UseComId", "UseUsername", "'%s'" % usuario_novo),
+            "nota": _empresa_gravada("Invoice", "InvComId", "InvChave", "'%s'" % chave),
+        }
+        for entidade, gravada in gravadas.items():
+            R.exige(gravada == empresa, "%s criado pela outra empresa foi gravado na empresa %s" % (entidade, gravada),
+                    "esperado %d" % empresa)
+        gravada = _empresa_gravada("Product", "ProComId", "ProId", do_padrao)
+        R.exige(gravada == 1, "produto criado pela empresa padrao foi gravado na empresa %s" % gravada)
+
+        # Sem padrao no banco, um ComId esquecido falharia na FK em vez de cair na empresa 1.
+        padroes = sql("SELECT COUNT(*) FROM sys.default_constraints d JOIN sys.columns c "
+                      "ON c.object_id = d.parent_object_id AND c.column_id = d.parent_column_id "
+                      "WHERE c.name IN ('UseComId','ProComId','SheComId','EmpComId','InvComId')")
+        R.exige(int(padroes[0][0]) == 0, "coluna de empresa ainda tem padrao no banco", "%s padroes" % padroes[0][0])
+        R.nota("empresa %d: colaborador %d, prateleira %d, produto %d, usuario %s e nota %s nela; produto %d na padrao"
+               % (empresa, colaborador, prateleira, produto, usuario_novo, chave[-8:], do_padrao))
+    finally:
+        _desfaz_empresas_de_teste(ctx.usuario)
+        if colaborador is not None:
             sql("UPDATE dbo.Product SET ProEmpId=%s WHERE ProEmpId=%d"
                 % ("NULL" if ctx.funcionario is None else int(ctx.funcionario), colaborador))
             _apaga_colaboradores_de_teste()

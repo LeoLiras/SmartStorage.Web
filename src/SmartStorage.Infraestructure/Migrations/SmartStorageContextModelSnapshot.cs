@@ -73,9 +73,7 @@ namespace SmartStorage_API.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmpId"));
 
                     b.Property<int>("EmpComId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<string>("EmpCpf")
                         .IsRequired()
@@ -297,9 +295,7 @@ namespace SmartStorage_API.Migrations
                         .HasColumnType("nvarchar(44)");
 
                     b.Property<int>("InvComId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("InvDataEmissao")
                         .HasColumnType("datetime2");
@@ -410,9 +406,7 @@ namespace SmartStorage_API.Migrations
                         .HasColumnType("nvarchar(14)");
 
                     b.Property<int>("ProComId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<decimal?>("ProCusto")
                         .HasPrecision(18, 4)
@@ -705,9 +699,7 @@ namespace SmartStorage_API.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SheId"));
 
                     b.Property<int>("SheComId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("SheDataRegister")
                         .HasColumnType("datetime2");
@@ -847,9 +839,7 @@ namespace SmartStorage_API.Migrations
                         .HasColumnName("UseActive");
 
                     b.Property<int>("UseComId")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(1)
                         .HasColumnName("UseComId");
 
                     b.Property<Guid>("UseSessionStamp")

@@ -23,4 +23,8 @@
     <ProjectReference Include="..\SmartStorage.Shared\SmartStorage.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="SmartStorage.API.Tests" />
+  </ItemGroup>
+
 </Project>

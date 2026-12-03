@@ -56,14 +56,10 @@ public partial class SmartStorageContext : DbContext
             entity.HasIndex(e => e.ComCnpj, "UQ_Company_cnpj").IsUnique();
         });
 
-        // O padrão da empresa no banco é provisório: até o SaveChanges preencher o ComId pela
-        // empresa do token, o que é criado cai na empresa padrão, como antes das empresas.
-        // Depois disso ele sai, para um ComId esquecido falhar em vez de ir para a empresa errada.
         modelBuilder.Entity<Employee>(entity =>
         {
             entity.HasIndex(e => e.EmpComId, "IX_Employee_companyId");
 
-            entity.Property(e => e.EmpComId).HasDefaultValue(Company.DefaultCompanyId);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.EmpComId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -93,7 +89,6 @@ public partial class SmartStorageContext : DbContext
 
             entity.HasIndex(e => new { e.ProComId, e.ProCodigo }, "UQ_Product_codigo").IsUnique().HasFilter("[ProCodigo] IS NOT NULL");
 
-            entity.Property(e => e.ProComId).HasDefaultValue(Company.DefaultCompanyId);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.ProComId).OnDelete(DeleteBehavior.Restrict);
 
@@ -104,7 +99,6 @@ public partial class SmartStorageContext : DbContext
         {
             entity.HasIndex(e => new { e.InvComId, e.InvChave }, "UQ_Invoice_chave").IsUnique();
 
-            entity.Property(e => e.InvComId).HasDefaultValue(Company.DefaultCompanyId);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.InvComId).OnDelete(DeleteBehavior.Restrict);
 
@@ -136,7 +130,6 @@ public partial class SmartStorageContext : DbContext
 
             entity.Property(p => p.SheVolume).HasPrecision(18, 3);
 
-            entity.Property(e => e.SheComId).HasDefaultValue(Company.DefaultCompanyId);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.SheComId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -179,7 +172,6 @@ public partial class SmartStorageContext : DbContext
 
             entity.HasIndex(e => e.UseComId, "IX_User_companyId");
 
-            entity.Property(e => e.UseComId).HasDefaultValue(Company.DefaultCompanyId);
 
             entity.HasOne<Company>().WithMany().HasForeignKey(e => e.UseComId).OnDelete(DeleteBehavior.Restrict);
 
@@ -223,6 +215,51 @@ public partial class SmartStorageContext : DbContext
         modelBuilder.Entity<Sale>().HasQueryFilter(s => s.Enter.Product.ProComId == CompanyId);
         modelBuilder.Entity<ProductStockMovement>().HasQueryFilter(m => m.Product.ProComId == CompanyId);
         modelBuilder.Entity<InvoiceItem>().HasQueryFilter(i => i.Product.ProComId == CompanyId);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        AssignCompanyToNewEntities();
+
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        AssignCompanyToNewEntities();
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private static readonly Dictionary<Type, string> CompanyColumns = new()
+    {
+        [typeof(User)] = nameof(User.UseComId),
+        [typeof(Product)] = nameof(Product.ProComId),
+        [typeof(Shelf)] = nameof(Shelf.SheComId),
+        [typeof(Employee)] = nameof(Employee.EmpComId),
+        [typeof(Invoice)] = nameof(Invoice.InvComId)
+    };
+
+    // A empresa de um registro novo é a do token (RN-32): nenhum VO de entrada tem o campo, então
+    // o corpo da requisição não a escolhe. Só o ComId que veio sem valor é preenchido, para o
+    // servidor poder criar de propósito numa outra empresa, como no cadastro de empresa. Sem
+    // empresa na requisição a gravação falha, em vez de cair numa empresa qualquer.
+    internal void AssignCompanyToNewEntities()
+    {
+        foreach (var entry in ChangeTracker.Entries().Where(e => e.State == EntityState.Added))
+        {
+            if (!CompanyColumns.TryGetValue(entry.Metadata.ClrType, out var column))
+                continue;
+
+            var companyId = entry.Property(column);
+
+            if ((int)companyId.CurrentValue != 0)
+                continue;
+
+            companyId.CurrentValue = CompanyId
+                ?? throw new InvalidOperationException(
+                    $"{entry.Metadata.ClrType.Name} novo sem empresa: a requisição não tem empresa no token.");
+        }
     }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder);

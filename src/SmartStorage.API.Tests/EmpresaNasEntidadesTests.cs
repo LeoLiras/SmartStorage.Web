@@ -34,10 +34,9 @@ public class EmpresaNasEntidadesTests
         var propriedade = Modelo().FindEntityType(entidade).FindProperty(coluna);
 
         Assert.False(propriedade.IsNullable);
-        Assert.Equal(Company.DefaultCompanyId, propriedade.GetDefaultValue());
-        // Gerado na inclusão: o EF omite o 0 do INSERT, e o banco põe o padrão.
-        Assert.Equal(ValueGenerated.OnAdd, propriedade.ValueGenerated);
-        Assert.Equal(0, propriedade.Sentinel);
+        // Sem padrão no banco: quem põe a empresa é o SaveChanges, e o EF manda o valor no INSERT.
+        Assert.False(propriedade.TryGetDefaultValue(out _));
+        Assert.Equal(ValueGenerated.Never, propriedade.ValueGenerated);
 
         var chave = Assert.Single(propriedade.GetContainingForeignKeys());
         Assert.Equal(typeof(Company), chave.PrincipalEntityType.ClrType);
