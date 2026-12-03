@@ -25,6 +25,14 @@ namespace SmartStorage.Configurations.Config
                 return;
             }
 
+            // Sem a empresa não há por onde filtrar. O token emitido antes da #28 também cai aqui;
+            // o refresh, que não passa por esta checagem, emite um novo já com a empresa.
+            if (!CompanyClaims.TryParseCompanyId(context.Principal.FindFirst(CompanyClaims.CompanyId)?.Value, out _))
+            {
+                context.Fail("Token sem empresa.");
+                return;
+            }
+
             var store = context.HttpContext.RequestServices.GetRequiredService<IUserSessionStore>();
             var session = await store.FindAsync(username, context.HttpContext.RequestAborted);
 

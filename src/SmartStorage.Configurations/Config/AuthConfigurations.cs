@@ -57,6 +57,9 @@ namespace SmartStorage.Configurations.Config
 
             services.TryAddScoped<IUserSessionStore, UserSessionStore>();
 
+            services.AddHttpContextAccessor();
+            services.TryAddScoped<ICompanyContext, CompanyContext>();
+
             services.AddAuthorization(auth =>
             {
                 auth.AddPolicy("Bearer", new AuthorizationPolicyBuilder()
