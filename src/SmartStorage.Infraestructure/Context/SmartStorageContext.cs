@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SmartStorage.Shared.Auth;
 using SmartStorage_API.Model.Context.Seed;
 using SmartStorage_Shared.Model;
 
@@ -14,6 +15,19 @@ public partial class SmartStorageContext : DbContext
         : base(options)
     {
     }
+
+    public SmartStorageContext(DbContextOptions<SmartStorageContext> options, ICompanyContext companyContext)
+        : base(options)
+    {
+        _companyContext = companyContext;
+    }
+
+    private readonly ICompanyContext _companyContext;
+
+    // Lida a cada consulta, porque o EF põe no filtro o valor do contexto que executa. Sem
+    // empresa (sem ICompanyContext ou fora de uma requisição autenticada), o filtro não casa
+    // com linha nenhuma: na dúvida, nada aparece, em vez de tudo.
+    private int? CompanyId => _companyContext?.CompanyId;
 
     public virtual DbSet<Company> Companies { get; set; }
 
@@ -186,9 +200,29 @@ public partial class SmartStorageContext : DbContext
             entity.Property(e => e.UseSessionStamp).HasDefaultValueSql("NEWID()");
         });
 
+        ApplyCompanyFilters(modelBuilder);
+
         modelBuilder.Seed();
 
         OnModelCreatingPartial(modelBuilder);
+    }
+
+    // Cada empresa só enxerga os próprios dados (RF-36). As entidades sem ComId pertencem à
+    // empresa do produto. Só a busca de usuário pelo username, que é único no sistema todo e
+    // roda antes de haver empresa na requisição (login, refresh e checagem da sessão), usa
+    // IgnoreQueryFilters().
+    private void ApplyCompanyFilters(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<User>().HasQueryFilter(u => u.UseComId == CompanyId);
+        modelBuilder.Entity<Product>().HasQueryFilter(p => p.ProComId == CompanyId);
+        modelBuilder.Entity<Shelf>().HasQueryFilter(s => s.SheComId == CompanyId);
+        modelBuilder.Entity<Employee>().HasQueryFilter(e => e.EmpComId == CompanyId);
+        modelBuilder.Entity<Invoice>().HasQueryFilter(i => i.InvComId == CompanyId);
+
+        modelBuilder.Entity<Enter>().HasQueryFilter(e => e.Product.ProComId == CompanyId);
+        modelBuilder.Entity<Sale>().HasQueryFilter(s => s.Enter.Product.ProComId == CompanyId);
+        modelBuilder.Entity<ProductStockMovement>().HasQueryFilter(m => m.Product.ProComId == CompanyId);
+        modelBuilder.Entity<InvoiceItem>().HasQueryFilter(i => i.Product.ProComId == CompanyId);
     }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder);

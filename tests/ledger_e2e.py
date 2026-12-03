@@ -2420,6 +2420,116 @@ def ct58(ctx):
            % (hoje, amanha, antes_do_limite, ontem, hoje))
 
 
+_PREFIXO_USUARIO_CT59 = "zz_ensaio_ct59_"
+_SENHA_CT59 = "Ensaio@123"
+# CNPJ de exemplo com os digitos verificadores certos, diferente do da empresa padrao.
+_CNPJ_CT59 = "11444777000161"
+
+
+def _desfaz_empresas_de_teste():
+    """Volta para a empresa padrao o que o CT-59 passou para a empresa de teste, e so entao
+    apaga o usuario e a empresa: produto e prateleira saem depois pela limpeza de sempre."""
+    alvo = "SELECT ComId FROM dbo.Company WHERE ComName LIKE '%s%%'" % PREFIXO.replace("'", "''")
+    sql("SET XACT_ABORT ON; BEGIN TRAN; "
+        "DELETE FROM dbo.[User] WHERE UseUsername LIKE '%(usuario)s%%'; "
+        "UPDATE dbo.[User] SET UseComId = 1 WHERE UseComId IN (%(alvo)s); "
+        "UPDATE dbo.Product SET ProComId = 1 WHERE ProComId IN (%(alvo)s); "
+        "UPDATE dbo.Shelf SET SheComId = 1 WHERE SheComId IN (%(alvo)s); "
+        "UPDATE dbo.Employee SET EmpComId = 1 WHERE EmpComId IN (%(alvo)s); "
+        "UPDATE dbo.Invoice SET InvComId = 1 WHERE InvComId IN (%(alvo)s); "
+        "DELETE FROM dbo.Company WHERE ComId IN (%(alvo)s); "
+        "COMMIT" % {"alvo": alvo, "usuario": _PREFIXO_USUARIO_CT59})
+
+
+def _ids(token, caminho):
+    status, corpo = http("GET", caminho, token=token)
+    if status != 200 or not isinstance(corpo, list):
+        raise Erro("listagem %s respondeu HTTP %s: %s" % (caminho, status, _mensagem(corpo)))
+    return {item["id"] for item in corpo}
+
+
+@caso("CT-59", "Cada empresa so enxerga os proprios dados pelo gateway")
+def ct59(ctx):
+    _desfaz_empresas_de_teste()
+    nome = "%s %s CT59" % (PREFIXO, EXECUCAO)
+    username = _PREFIXO_USUARIO_CT59 + EXECUCAO
+    colaborador = None
+    try:
+        empresa = int(sql("INSERT INTO dbo.Company (ComName, ComCnpj, ComDateRegister, ComActive) "
+                          "OUTPUT INSERTED.ComId VALUES ('%s', '%s', GETDATE(), 1)"
+                          % (nome.replace("'", "''"), _CNPJ_CT59))[0][0])
+
+        # Montado pelo administrador da empresa padrao e movido para a de teste no banco, porque a
+        # gravacao ainda nao tira a empresa do token: um de cada entidade que o gateway lista.
+        prateleira = _cria_prateleira(ctx, "CT59", 10)
+        status, corpo = ctx.api("POST", "/api/storage/employees/v1", {
+            "name": nome, "rg": "CT59" + EXECUCAO, "cpf": EXECUCAO + "9",
+            "dateRegister": datetime.now().isoformat()})
+        if status != 200 or not isinstance(corpo, dict):
+            raise Erro("administrador nao cadastrou o colaborador de teste (HTTP %s): %s"
+                       % (status, _mensagem(corpo)))
+        colaborador = corpo["id"]
+        pid = ctx.cria_produto(5, "CT59")
+        if _aloca(ctx, pid, prateleira, 3, 9.0) != 200:
+            raise Erro("pre-condicao falhou: alocacao recusada")
+        entrada = entrada_de(pid, prateleira)["id"]
+        if _vende(ctx, pid, entrada, 1) != 200:
+            raise Erro("pre-condicao falhou: venda recusada")
+        venda = int(sql("SELECT MAX(SalId) FROM dbo.Sale WHERE SalEntId=%d" % entrada)[0][0])
+        status, corpo = ctx.api("POST", "/api/auth/v1/create", {
+            "username": username, "password": _SENHA_CT59, "fullname": nome, "type": 1})
+        if status != 200:
+            raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
+                       % (status, _mensagem(corpo)))
+        usuario = id_do_usuario(username)
+        sql("SET XACT_ABORT ON; BEGIN TRAN; "
+            "UPDATE dbo.Product SET ProComId=%(e)d, ProEmpId=%(c)d WHERE ProId=%(p)d; "
+            "UPDATE dbo.Shelf SET SheComId=%(e)d WHERE SheId=%(s)d; "
+            "UPDATE dbo.Employee SET EmpComId=%(e)d WHERE EmpId=%(c)d; "
+            "UPDATE dbo.[User] SET UseComId=%(e)d WHERE id=%(u)d; "
+            "COMMIT" % {"e": empresa, "c": colaborador, "p": pid, "s": prateleira, "u": usuario})
+
+        da_outra = {
+            "produtos": ("/api/storage/products/v1", "/api/storage/products/v1/%d", pid),
+            "prateleiras": ("/api/storage/shelf/v1", "/api/storage/shelf/v1/%d", prateleira),
+            "colaboradores": ("/api/storage/employees/v1", "/api/storage/employees/v1/%d", colaborador),
+            "entradas": ("/api/storage/shelf/v1/allocation", "/api/storage/shelf/v1/allocation/%d", entrada),
+            "vendas": ("/api/storage/sales/v1", "/api/storage/sales/v1/%d", venda),
+            "usuarios": ("/api/auth/v1", "/api/auth/v1/%d", usuario),
+        }
+        token_outra = entrar(username, _SENHA_CT59)
+        for entidade, (lista, detalhe, alvo) in da_outra.items():
+            # A empresa padrao nao ve o da outra, nem na lista nem pelo id.
+            padrao = _ids(ctx.token, lista)
+            R.exige(alvo not in padrao, "a empresa padrao ve %s %d da outra na lista" % (entidade, alvo))
+            status, _ = ctx.api("GET", detalhe % alvo)
+            R.exige(status != 200, "a empresa padrao abre %s %d da outra pelo id" % (entidade, alvo),
+                    "HTTP %s" % status)
+
+            # A outra ve so o que e dela, e nada da empresa padrao pelo id.
+            outra = _ids(token_outra, lista)
+            R.exige(outra == {alvo}, "a outra empresa nao ve so os proprios %s" % entidade,
+                    "esperado {%d}, veio %s" % (alvo, sorted(outra)))
+            status, _ = http("GET", detalhe % alvo, token=token_outra)
+            R.exige(status == 200, "a outra empresa nao abre %s %d pelo id" % (entidade, alvo),
+                    "HTTP %s" % status)
+            if padrao:
+                do_padrao = min(padrao)
+                status, _ = http("GET", detalhe % do_padrao, token=token_outra)
+                R.exige(status != 200, "a outra empresa abre %s %d da padrao pelo id" % (entidade, do_padrao),
+                        "HTTP %s" % status)
+        R.nota("empresa %d: produto %d, prateleira %d, colaborador %d, entrada %d, venda %d e usuario %d"
+               % (empresa, pid, prateleira, colaborador, entrada, venda, usuario))
+    finally:
+        _desfaz_empresas_de_teste()
+        if colaborador is not None:
+            # O produto sai so na limpeza do fim; ate la, volta ao colaborador do roteiro para o
+            # de teste poder sair agora.
+            sql("UPDATE dbo.Product SET ProEmpId=%s WHERE ProEmpId=%d"
+                % ("NULL" if ctx.funcionario is None else int(ctx.funcionario), colaborador))
+            _apaga_colaboradores_de_teste()
+
+
 # --------------------------------------------------------------------------- #
 # conferencia final de toda a base
 # --------------------------------------------------------------------------- #

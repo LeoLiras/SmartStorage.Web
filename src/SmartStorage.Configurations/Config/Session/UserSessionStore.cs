@@ -30,9 +30,11 @@ namespace SmartStorage.Configurations.Config
         #region Métodos
 
         // Roda em toda requisição autenticada dos cinco serviços: só as duas colunas, pelo índice
-        // único do username e sem rastreamento (D-29).
+        // único do username e sem rastreamento (D-29). Sem o filtro de empresa, porque a checagem
+        // roda antes de o token virar o usuário da requisição, quando ainda não há empresa.
         public Task<UserSessionState> FindAsync(string username, CancellationToken cancellationToken)
             => _context.Users
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(u => u.Username == username)
                 .Select(u => new UserSessionState(u.UseActive, u.UseSessionStamp))

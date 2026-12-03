@@ -272,8 +272,10 @@ que for abandonada deixa o número sem uso.
 - D-41: `GET` e `POST /api/companies/v1/{companyId}/admins`, e o `PATCH
   .../active` e a rota de senha (D-50) aceitam o `AdministradorGeral` só
   quando o alvo tem `UseType = Administrador`; esse caminho usa
-  `IgnoreQueryFilters()` com o filtro de tipo explícito, e nenhum outro o usa
-  (RF-49)
+  `IgnoreQueryFilters()` com o filtro de tipo explícito (RF-49). Fora dele, só
+  a busca de usuário pelo username o usa: o login, o refresh, a checagem da
+  sessão e a conferência de username repetido rodam antes de haver empresa na
+  requisição, e o username é único no sistema todo (RN-31)
 
 ### IA (#27, #5)
 - D-42: o provedor fica atrás do `IChatClient` (`Microsoft.Extensions.AI`),
