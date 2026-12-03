@@ -118,7 +118,13 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                         user.UseType == 0 ? Role.Client : Role.Admin),
 
                     new Claim(SessionClaims.SessionStamp,
-                        user.UseSessionStamp.ToString())
+                        user.UseSessionStamp.ToString()),
+
+                    new Claim(CompanyClaims.CompanyId,
+                        user.UseComId.ToString()),
+
+                    new Claim(CompanyClaims.CompanyName,
+                        _userAuthService.FindCompanyName(user.UseComId))
                 ];
 
             var accessToken = _tokenService.GenerateAccessToken(claims, expirationDate);

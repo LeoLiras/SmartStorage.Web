@@ -8,6 +8,8 @@ namespace SmartStorage.AuthenticationAPI.Repositories
     {
         User FindByUsername(string username);
 
+        string FindCompanyName(int companyId);
+
         bool HasStockMovements(long userId);
     }
 }

@@ -6,6 +6,7 @@ namespace SmartStorage.AuthenticationAPI.Services
     public interface IUserAuthService
     {
         User FindByUsername(string username);
+        string FindCompanyName(int companyId);
         User FindUserById(int userId);
         List<User> FindAllUsers();
         User Create(AccountCredentialsVO dto);

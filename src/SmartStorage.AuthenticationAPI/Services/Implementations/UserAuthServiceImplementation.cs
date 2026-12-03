@@ -19,6 +19,11 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return _repository.FindByUsername(username);
         }
 
+        public string FindCompanyName(int companyId)
+        {
+            return _repository.FindCompanyName(companyId);
+        }
+
         public User FindUserById(int userId)
         {
             var user = _repository.FindById(userId);
