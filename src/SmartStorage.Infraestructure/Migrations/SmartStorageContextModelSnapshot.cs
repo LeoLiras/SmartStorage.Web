@@ -22,6 +22,48 @@ namespace SmartStorage_API.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("SmartStorage_Shared.Model.Company", b =>
+                {
+                    b.Property<int>("ComId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ComId"));
+
+                    b.Property<bool>("ComActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ComCnpj")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("nvarchar(14)");
+
+                    b.Property<DateTime>("ComDateRegister")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ComName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("ComId");
+
+                    b.HasIndex(new[] { "ComCnpj" }, "UQ_Company_cnpj")
+                        .IsUnique();
+
+                    b.ToTable("Company", "dbo");
+
+                    b.HasData(
+                        new
+                        {
+                            ComId = 1,
+                            ComActive = true,
+                            ComCnpj = "11222333000181",
+                            ComDateRegister = new DateTime(2026, 1, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ComName = "SmartStorage"
+                        });
+                });
+
             modelBuilder.Entity("SmartStorage_Shared.Model.Employee", b =>
                 {
                     b.Property<int>("EmpId")

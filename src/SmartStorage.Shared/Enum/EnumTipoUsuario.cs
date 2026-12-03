@@ -3,6 +3,7 @@
     public enum TipoUsuario : byte
     {
         Usuario = 0,
-        Administrador = 1
+        Administrador = 1,
+        AdministradorGeral = 2
     }
 }

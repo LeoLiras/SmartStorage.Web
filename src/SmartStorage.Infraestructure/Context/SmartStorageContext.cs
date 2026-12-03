@@ -15,6 +15,8 @@ public partial class SmartStorageContext : DbContext
     {
     }
 
+    public virtual DbSet<Company> Companies { get; set; }
+
     public virtual DbSet<Employee> Employees { get; set; }
 
     public virtual DbSet<Enter> Enters { get; set; }
@@ -35,6 +37,11 @@ public partial class SmartStorageContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Company>(entity =>
+        {
+            entity.HasIndex(e => e.ComCnpj, "UQ_Company_cnpj").IsUnique();
+        });
+
         modelBuilder.Entity<Enter>(entity =>
         {
             entity.HasIndex(e => e.EntProId, "IX_Enter_productId");
@@ -131,6 +138,8 @@ public partial class SmartStorageContext : DbContext
             entity.Property(e => e.RefreshTokenExpiryTime).HasColumnName("UseRefreshTokenExpiryTime").HasColumnType("datetime2(6)").IsRequired(false);
 
             entity.Property(x => x.UseType).HasConversion<byte>().IsRequired();
+            // O AdministradorGeral (2) só entra aqui junto da recusa dele no cadastro e na
+            // edição de usuário: liberado antes, qualquer administrador criaria um.
             entity.ToTable(t => t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1)"));
 
             // O padrão no banco é o que deixa ativos os usuários que já existem quando a

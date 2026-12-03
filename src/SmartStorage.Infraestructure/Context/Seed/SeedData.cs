@@ -16,6 +16,7 @@ namespace SmartStorage_API.Model.Context.Seed;
 /// </summary>
 internal static class SeedData
 {
+    private static readonly DateTime CadastroEmpresa = new(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime CadastroFuncionarios = new(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime CadastroPrateleiras = new(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime CadastroProdutos = new(2026, 2, 20, 0, 0, 0, DateTimeKind.Utc);
@@ -28,11 +29,23 @@ internal static class SeedData
 
     internal static void Seed(this ModelBuilder modelBuilder)
     {
+        modelBuilder.SeedCompanies();
         modelBuilder.SeedUsers();
         modelBuilder.SeedEmployees();
         modelBuilder.SeedShelves();
         modelBuilder.SeedProducts();
         modelBuilder.SeedEnters();
+    }
+
+    /// <summary>
+    /// A empresa padrao recebe os dados que ja existem quando as empresas entram. O
+    /// CNPJ e o 11.222.333/0001-81, de exemplo e com os digitos verificadores certos,
+    /// para nao coincidir com uma empresa de verdade.
+    /// </summary>
+    private static void SeedCompanies(this ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Company>().HasData(
+            new Company { ComId = 1, ComName = "SmartStorage", ComCnpj = "11222333000181", ComDateRegister = CadastroEmpresa, ComActive = true });
     }
 
     /// <summary>
