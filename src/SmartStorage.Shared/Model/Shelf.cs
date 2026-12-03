@@ -9,6 +9,8 @@ public partial class Shelf
     [Key]
     public int SheId { get; set; }
 
+    public int SheComId { get; set; }
+
     [Required(ErrorMessage = "O nome da prateleira é obrigatório.")]
     [StringLength(100, MinimumLength = 5, ErrorMessage = "Insira no mínimo 5 caracteres.")]
     public string SheName { get; set; }

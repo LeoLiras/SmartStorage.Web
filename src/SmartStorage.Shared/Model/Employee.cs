@@ -12,6 +12,8 @@ public partial class Employee
     [Key]
     public int EmpId { get; set; }
 
+    public int EmpComId { get; set; }
+
     [Required(ErrorMessage ="O nome do colaborador é obrigatório.")]
     [StringLength(100, MinimumLength = 5, ErrorMessage = "Insira no mínimo 5 caracteres.")]
     public string EmpName { get; set; }

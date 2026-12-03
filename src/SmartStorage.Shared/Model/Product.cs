@@ -10,6 +10,8 @@ public partial class Product
     [Key]
     public int ProId { get; set; }
 
+    public int ProComId { get; set; }
+
     [Required(ErrorMessage = "O nome do produto é obrigatório.")]
     [StringLength(100, MinimumLength = 5, ErrorMessage = "Insira no mínimo 5 caracteres.")]
     public string ProName { get; set; }

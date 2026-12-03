@@ -72,6 +72,11 @@ namespace SmartStorage_API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmpId"));
 
+                    b.Property<int>("EmpComId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("EmpCpf")
                         .IsRequired()
                         .HasMaxLength(11)
@@ -92,12 +97,15 @@ namespace SmartStorage_API.Migrations
 
                     b.HasKey("EmpId");
 
+                    b.HasIndex(new[] { "EmpComId" }, "IX_Employee_companyId");
+
                     b.ToTable("Employee", "dbo");
 
                     b.HasData(
                         new
                         {
                             EmpId = 1,
+                            EmpComId = 1,
                             EmpCpf = "52998224725",
                             EmpDateRegister = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             EmpName = "Ana Paula Ribeiro",
@@ -106,6 +114,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             EmpId = 2,
+                            EmpComId = 1,
                             EmpCpf = "11144477735",
                             EmpDateRegister = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             EmpName = "Bruno Carvalho Lima",
@@ -114,6 +123,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             EmpId = 3,
+                            EmpComId = 1,
                             EmpCpf = "39053344705",
                             EmpDateRegister = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             EmpName = "Carla Menezes Souza",
@@ -122,6 +132,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             EmpId = 4,
+                            EmpComId = 1,
                             EmpCpf = "16899535009",
                             EmpDateRegister = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             EmpName = "Diego Ferreira Alves",
@@ -130,6 +141,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             EmpId = 5,
+                            EmpComId = 1,
                             EmpCpf = "40442820850",
                             EmpDateRegister = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             EmpName = "Eduarda Nogueira Pinto",
@@ -138,6 +150,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             EmpId = 6,
+                            EmpComId = 1,
                             EmpCpf = "12345678909",
                             EmpDateRegister = new DateTime(2026, 1, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             EmpName = "Admin",
@@ -283,6 +296,11 @@ namespace SmartStorage_API.Migrations
                         .HasMaxLength(44)
                         .HasColumnType("nvarchar(44)");
 
+                    b.Property<int>("InvComId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime>("InvDataEmissao")
                         .HasColumnType("datetime2");
 
@@ -315,7 +333,7 @@ namespace SmartStorage_API.Migrations
 
                     b.HasIndex(new[] { "InvUseId" }, "IX_Invoice_userId");
 
-                    b.HasIndex(new[] { "InvChave" }, "UQ_Invoice_chave")
+                    b.HasIndex(new[] { "InvComId", "InvChave" }, "UQ_Invoice_chave")
                         .IsUnique();
 
                     b.ToTable("Invoice", "dbo");
@@ -391,6 +409,11 @@ namespace SmartStorage_API.Migrations
                         .HasMaxLength(14)
                         .HasColumnType("nvarchar(14)");
 
+                    b.Property<int>("ProComId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<decimal?>("ProCusto")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
@@ -435,7 +458,7 @@ namespace SmartStorage_API.Migrations
 
                     b.HasIndex(new[] { "ProEmpId" }, "IX_Product_employeeId");
 
-                    b.HasIndex(new[] { "ProCodigo" }, "UQ_Product_codigo")
+                    b.HasIndex(new[] { "ProComId", "ProCodigo" }, "UQ_Product_codigo")
                         .IsUnique()
                         .HasFilter("[ProCodigo] IS NOT NULL");
 
@@ -445,6 +468,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 1,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Furadeira de impacto com mandril de 13mm, velocidade variável e reversão.",
                             ProEmpId = 1,
@@ -459,6 +483,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 2,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Parafusadeira a bateria com duas velocidades, maleta e duas baterias de lítio.",
                             ProEmpId = 1,
@@ -473,6 +498,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 3,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Serra circular com disco de 184mm e guia paralela para cortes retos.",
                             ProEmpId = 2,
@@ -487,6 +513,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 4,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Martelo com cabeça de aço forjado e cabo de fibra de vidro antiderrapante.",
                             ProEmpId = 2,
@@ -501,6 +528,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 5,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Conjunto com seis chaves de fenda e philips com cabo emborrachado.",
                             ProEmpId = 3,
@@ -515,6 +543,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 6,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Medidor de distância a laser com precisão de 2mm e cálculo de área.",
                             ProEmpId = 3,
@@ -529,6 +558,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 7,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Capacete de proteção classe B com carneira ajustável e certificado pelo CA.",
                             ProEmpId = 4,
@@ -543,6 +573,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 8,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Par de luvas revestidas em nitrilo para manuseio de peças e ferramentas.",
                             ProEmpId = 4,
@@ -557,6 +588,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 9,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Óculos de segurança com lente antirrisco e proteção contra impactos.",
                             ProEmpId = 5,
@@ -571,6 +603,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             ProId = 10,
+                            ProComId = 1,
                             ProDateRegister = new DateTime(2026, 2, 20, 0, 0, 0, 0, DateTimeKind.Utc),
                             ProDescription = "Fita isolante antichama de 19mm por 20 metros para emendas elétricas.",
                             ProEmpId = 5,
@@ -671,6 +704,11 @@ namespace SmartStorage_API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SheId"));
 
+                    b.Property<int>("SheComId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime>("SheDataRegister")
                         .HasColumnType("datetime2");
 
@@ -685,12 +723,15 @@ namespace SmartStorage_API.Migrations
 
                     b.HasKey("SheId");
 
+                    b.HasIndex(new[] { "SheComId" }, "IX_Shelf_companyId");
+
                     b.ToTable("Shelf", "dbo");
 
                     b.HasData(
                         new
                         {
                             SheId = 1,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira A1 - Ferramentas Elétricas",
                             SheVolume = 400m
@@ -698,6 +739,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 2,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira A2 - Ferramentas Manuais",
                             SheVolume = 400m
@@ -705,6 +747,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 3,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira B1 - Equipamentos de Proteção",
                             SheVolume = 300m
@@ -712,6 +755,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 4,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira B2 - Materiais Elétricos",
                             SheVolume = 300m
@@ -719,6 +763,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 5,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira C1 - Fixadores e Parafusos",
                             SheVolume = 300m
@@ -726,6 +771,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 6,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira C2 - Medição e Precisão",
                             SheVolume = 300m
@@ -733,6 +779,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 7,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira D1 - Pintura e Acabamento",
                             SheVolume = 300m
@@ -740,6 +787,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 8,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira D2 - Hidráulica",
                             SheVolume = 300m
@@ -747,6 +795,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 9,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira E1 - Jardinagem",
                             SheVolume = 300m
@@ -754,6 +803,7 @@ namespace SmartStorage_API.Migrations
                         new
                         {
                             SheId = 10,
+                            SheComId = 1,
                             SheDataRegister = new DateTime(2026, 1, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             SheName = "Prateleira E2 - Estoque Geral",
                             SheVolume = 800m
@@ -796,6 +846,12 @@ namespace SmartStorage_API.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("UseActive");
 
+                    b.Property<int>("UseComId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1)
+                        .HasColumnName("UseComId");
+
                     b.Property<Guid>("UseSessionStamp")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
@@ -818,6 +874,8 @@ namespace SmartStorage_API.Migrations
                         .IsUnique()
                         .HasDatabaseName("UQ_users_user_name");
 
+                    b.HasIndex(new[] { "UseComId" }, "IX_User_companyId");
+
                     b.ToTable("User", "dbo", t =>
                         {
                             t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1)");
@@ -830,6 +888,7 @@ namespace SmartStorage_API.Migrations
                             FullName = "Administrador do Sistema",
                             Password = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
                             UseActive = true,
+                            UseComId = 1,
                             UseSessionStamp = new Guid("5b0c6f0e-3a1d-4c8e-9f27-1d6e8a4b7c01"),
                             UseType = (byte)1,
                             Username = "admin"
@@ -840,10 +899,20 @@ namespace SmartStorage_API.Migrations
                             FullName = "Usuario de Teste",
                             Password = "dfa7a2273567dcd1efffb9a46308e91c20fa13c44c3441bc69cd6a7869b3f7fd",
                             UseActive = true,
+                            UseComId = 1,
                             UseSessionStamp = new Guid("9e4a2d7b-6c3f-4b15-8a90-2f7c1e5d3b02"),
                             UseType = (byte)0,
                             Username = "usuario"
                         });
+                });
+
+            modelBuilder.Entity("SmartStorage_Shared.Model.Employee", b =>
+                {
+                    b.HasOne("SmartStorage_Shared.Model.Company", null)
+                        .WithMany()
+                        .HasForeignKey("EmpComId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartStorage_Shared.Model.Enter", b =>
@@ -867,6 +936,12 @@ namespace SmartStorage_API.Migrations
 
             modelBuilder.Entity("SmartStorage_Shared.Model.Invoice", b =>
                 {
+                    b.HasOne("SmartStorage_Shared.Model.Company", null)
+                        .WithMany()
+                        .HasForeignKey("InvComId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("SmartStorage_Shared.Model.User", "User")
                         .WithMany()
                         .HasForeignKey("InvUseId")
@@ -897,6 +972,12 @@ namespace SmartStorage_API.Migrations
 
             modelBuilder.Entity("SmartStorage_Shared.Model.Product", b =>
                 {
+                    b.HasOne("SmartStorage_Shared.Model.Company", null)
+                        .WithMany()
+                        .HasForeignKey("ProComId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("SmartStorage_Shared.Model.Employee", "Employee")
                         .WithMany("Products")
                         .HasForeignKey("ProEmpId");
@@ -938,6 +1019,24 @@ namespace SmartStorage_API.Migrations
                         .IsRequired();
 
                     b.Navigation("Enter");
+                });
+
+            modelBuilder.Entity("SmartStorage_Shared.Model.Shelf", b =>
+                {
+                    b.HasOne("SmartStorage_Shared.Model.Company", null)
+                        .WithMany()
+                        .HasForeignKey("SheComId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartStorage_Shared.Model.User", b =>
+                {
+                    b.HasOne("SmartStorage_Shared.Model.Company", null)
+                        .WithMany()
+                        .HasForeignKey("UseComId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartStorage_Shared.Model.Employee", b =>

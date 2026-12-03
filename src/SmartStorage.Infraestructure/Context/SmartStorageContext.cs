@@ -42,6 +42,18 @@ public partial class SmartStorageContext : DbContext
             entity.HasIndex(e => e.ComCnpj, "UQ_Company_cnpj").IsUnique();
         });
 
+        // O padrão da empresa no banco é provisório: até o SaveChanges preencher o ComId pela
+        // empresa do token, o que é criado cai na empresa padrão, como antes das empresas.
+        // Depois disso ele sai, para um ComId esquecido falhar em vez de ir para a empresa errada.
+        modelBuilder.Entity<Employee>(entity =>
+        {
+            entity.HasIndex(e => e.EmpComId, "IX_Employee_companyId");
+
+            entity.Property(e => e.EmpComId).HasDefaultValue(Company.DefaultCompanyId);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.EmpComId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<Enter>(entity =>
         {
             entity.HasIndex(e => e.EntProId, "IX_Enter_productId");
@@ -65,14 +77,22 @@ public partial class SmartStorageContext : DbContext
 
             entity.Property(p => p.ProCusto).HasPrecision(18, 4);
 
-            entity.HasIndex(e => e.ProCodigo, "UQ_Product_codigo").IsUnique().HasFilter("[ProCodigo] IS NOT NULL");
+            entity.HasIndex(e => new { e.ProComId, e.ProCodigo }, "UQ_Product_codigo").IsUnique().HasFilter("[ProCodigo] IS NOT NULL");
+
+            entity.Property(e => e.ProComId).HasDefaultValue(Company.DefaultCompanyId);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.ProComId).OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(d => d.Employee).WithMany(p => p.Products).HasForeignKey(d => d.ProEmpId);
         });
 
         modelBuilder.Entity<Invoice>(entity =>
         {
-            entity.HasIndex(e => e.InvChave, "UQ_Invoice_chave").IsUnique();
+            entity.HasIndex(e => new { e.InvComId, e.InvChave }, "UQ_Invoice_chave").IsUnique();
+
+            entity.Property(e => e.InvComId).HasDefaultValue(Company.DefaultCompanyId);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.InvComId).OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(e => e.InvUseId, "IX_Invoice_userId");
 
@@ -98,7 +118,13 @@ public partial class SmartStorageContext : DbContext
 
         modelBuilder.Entity<Shelf>(entity =>
         {
+            entity.HasIndex(e => e.SheComId, "IX_Shelf_companyId");
+
             entity.Property(p => p.SheVolume).HasPrecision(18, 3);
+
+            entity.Property(e => e.SheComId).HasDefaultValue(Company.DefaultCompanyId);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.SheComId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Sale>(entity =>
@@ -133,7 +159,15 @@ public partial class SmartStorageContext : DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
+            // O username continua único no sistema todo, e não por empresa: é por ele que o
+            // login acha o usuário, antes de saber a empresa.
             entity.HasIndex(e => e.Username).IsUnique().HasDatabaseName("UQ_users_user_name");
+
+            entity.HasIndex(e => e.UseComId, "IX_User_companyId");
+
+            entity.Property(e => e.UseComId).HasDefaultValue(Company.DefaultCompanyId);
+
+            entity.HasOne<Company>().WithMany().HasForeignKey(e => e.UseComId).OnDelete(DeleteBehavior.Restrict);
 
             entity.Property(e => e.RefreshTokenExpiryTime).HasColumnName("UseRefreshTokenExpiryTime").HasColumnType("datetime2(6)").IsRequired(false);
 

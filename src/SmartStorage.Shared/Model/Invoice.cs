@@ -10,6 +10,8 @@ public partial class Invoice
     [Key]
     public int InvId { get; set; }
 
+    public int InvComId { get; set; }
+
     [Required]
     [StringLength(44, MinimumLength = 44)]
     public string InvChave { get; set; }

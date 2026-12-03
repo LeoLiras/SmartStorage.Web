@@ -29,6 +29,9 @@ public class User : BaseEntity
     [Column("UseRefreshTokenExpiryTime")]
     public DateTime? RefreshTokenExpiryTime { get; set; }
 
+    [Column("UseComId")]
+    public int UseComId { get; set; }
+
     [Column("UseType")]
     [Required]
     public TipoUsuario UseType { get; set; }

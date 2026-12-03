@@ -45,7 +45,7 @@ internal static class SeedData
     private static void SeedCompanies(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Company>().HasData(
-            new Company { ComId = 1, ComName = "SmartStorage", ComCnpj = "11222333000181", ComDateRegister = CadastroEmpresa, ComActive = true });
+            new Company { ComId = Company.DefaultCompanyId, ComName = "SmartStorage", ComCnpj = "11222333000181", ComDateRegister = CadastroEmpresa, ComActive = true });
     }
 
     /// <summary>
@@ -65,6 +65,7 @@ internal static class SeedData
                 Username = "admin",
                 FullName = "Administrador do Sistema",
                 Password = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
+                UseComId = Company.DefaultCompanyId,
                 UseType = TipoUsuario.Administrador,
                 UseSessionStamp = CarimboAdmin
             },
@@ -74,6 +75,7 @@ internal static class SeedData
                 Username = "usuario",
                 FullName = "Usuario de Teste",
                 Password = "dfa7a2273567dcd1efffb9a46308e91c20fa13c44c3441bc69cd6a7869b3f7fd",
+                UseComId = Company.DefaultCompanyId,
                 UseType = TipoUsuario.Usuario,
                 UseSessionStamp = CarimboUsuario
             });
@@ -82,12 +84,12 @@ internal static class SeedData
     private static void SeedEmployees(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Employee>().HasData(
-            new Employee { EmpId = 1, EmpName = "Ana Paula Ribeiro", EmpCpf = "52998224725", EmpRg = "MG1234567", EmpDateRegister = CadastroFuncionarios },
-            new Employee { EmpId = 2, EmpName = "Bruno Carvalho Lima", EmpCpf = "11144477735", EmpRg = "SP2345678", EmpDateRegister = CadastroFuncionarios },
-            new Employee { EmpId = 3, EmpName = "Carla Menezes Souza", EmpCpf = "39053344705", EmpRg = "RJ3456789", EmpDateRegister = CadastroFuncionarios },
-            new Employee { EmpId = 4, EmpName = "Diego Ferreira Alves", EmpCpf = "16899535009", EmpRg = "MG4567890", EmpDateRegister = CadastroFuncionarios },
-            new Employee { EmpId = 5, EmpName = "Eduarda Nogueira Pinto", EmpCpf = "40442820850", EmpRg = "SP5678901", EmpDateRegister = CadastroFuncionarios },
-            new Employee { EmpId = 6, EmpName = Employee.DefaultEmployeeName, EmpCpf = "12345678909", EmpRg = "NA0000000", EmpDateRegister = CadastroFuncionarios });
+            new Employee { EmpId = 1, EmpComId = Company.DefaultCompanyId, EmpName = "Ana Paula Ribeiro", EmpCpf = "52998224725", EmpRg = "MG1234567", EmpDateRegister = CadastroFuncionarios },
+            new Employee { EmpId = 2, EmpComId = Company.DefaultCompanyId, EmpName = "Bruno Carvalho Lima", EmpCpf = "11144477735", EmpRg = "SP2345678", EmpDateRegister = CadastroFuncionarios },
+            new Employee { EmpId = 3, EmpComId = Company.DefaultCompanyId, EmpName = "Carla Menezes Souza", EmpCpf = "39053344705", EmpRg = "RJ3456789", EmpDateRegister = CadastroFuncionarios },
+            new Employee { EmpId = 4, EmpComId = Company.DefaultCompanyId, EmpName = "Diego Ferreira Alves", EmpCpf = "16899535009", EmpRg = "MG4567890", EmpDateRegister = CadastroFuncionarios },
+            new Employee { EmpId = 5, EmpComId = Company.DefaultCompanyId, EmpName = "Eduarda Nogueira Pinto", EmpCpf = "40442820850", EmpRg = "SP5678901", EmpDateRegister = CadastroFuncionarios },
+            new Employee { EmpId = 6, EmpComId = Company.DefaultCompanyId, EmpName = Employee.DefaultEmployeeName, EmpCpf = "12345678909", EmpRg = "NA0000000", EmpDateRegister = CadastroFuncionarios });
     }
 
     /// <summary>
@@ -97,16 +99,16 @@ internal static class SeedData
     private static void SeedShelves(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Shelf>().HasData(
-            new Shelf { SheId = 1, SheName = "Prateleira A1 - Ferramentas Elétricas", SheDataRegister = CadastroPrateleiras, SheVolume = 400m },
-            new Shelf { SheId = 2, SheName = "Prateleira A2 - Ferramentas Manuais", SheDataRegister = CadastroPrateleiras, SheVolume = 400m },
-            new Shelf { SheId = 3, SheName = "Prateleira B1 - Equipamentos de Proteção", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 4, SheName = "Prateleira B2 - Materiais Elétricos", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 5, SheName = "Prateleira C1 - Fixadores e Parafusos", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 6, SheName = "Prateleira C2 - Medição e Precisão", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 7, SheName = "Prateleira D1 - Pintura e Acabamento", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 8, SheName = "Prateleira D2 - Hidráulica", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 9, SheName = "Prateleira E1 - Jardinagem", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
-            new Shelf { SheId = 10, SheName = "Prateleira E2 - Estoque Geral", SheDataRegister = CadastroPrateleiras, SheVolume = 800m });
+            new Shelf { SheId = 1, SheComId = Company.DefaultCompanyId, SheName = "Prateleira A1 - Ferramentas Elétricas", SheDataRegister = CadastroPrateleiras, SheVolume = 400m },
+            new Shelf { SheId = 2, SheComId = Company.DefaultCompanyId, SheName = "Prateleira A2 - Ferramentas Manuais", SheDataRegister = CadastroPrateleiras, SheVolume = 400m },
+            new Shelf { SheId = 3, SheComId = Company.DefaultCompanyId, SheName = "Prateleira B1 - Equipamentos de Proteção", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 4, SheComId = Company.DefaultCompanyId, SheName = "Prateleira B2 - Materiais Elétricos", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 5, SheComId = Company.DefaultCompanyId, SheName = "Prateleira C1 - Fixadores e Parafusos", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 6, SheComId = Company.DefaultCompanyId, SheName = "Prateleira C2 - Medição e Precisão", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 7, SheComId = Company.DefaultCompanyId, SheName = "Prateleira D1 - Pintura e Acabamento", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 8, SheComId = Company.DefaultCompanyId, SheName = "Prateleira D2 - Hidráulica", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 9, SheComId = Company.DefaultCompanyId, SheName = "Prateleira E1 - Jardinagem", SheDataRegister = CadastroPrateleiras, SheVolume = 300m },
+            new Shelf { SheId = 10, SheComId = Company.DefaultCompanyId, SheName = "Prateleira E2 - Estoque Geral", SheDataRegister = CadastroPrateleiras, SheVolume = 800m });
     }
 
     private static void SeedProducts(this ModelBuilder modelBuilder)
@@ -127,6 +129,7 @@ internal static class SeedData
     private static Product Produto(int id, string nome, string descricao, int quantidade, int funcionarioId, decimal volume, decimal precoInicial) => new()
     {
         ProId = id,
+        ProComId = Company.DefaultCompanyId,
         ProName = nome,
         ProDescription = descricao,
         ProQntd = quantidade,

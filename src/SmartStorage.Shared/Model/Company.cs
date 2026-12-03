@@ -6,6 +6,9 @@ namespace SmartStorage_Shared.Model;
 [Table("Company", Schema = "dbo")]
 public partial class Company
 {
+    // A empresa do seed, que recebe os dados de antes das empresas.
+    public const int DefaultCompanyId = 1;
+
     [Key]
     public int ComId { get; set; }
 
