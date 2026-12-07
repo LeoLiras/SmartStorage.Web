@@ -1650,7 +1650,7 @@ _id_do_padrao = []
 def colaborador_padrao():
     """O produto novo da NF-e sem colaborador fica com o Admin, achado por consulta."""
     if not _id_do_padrao:
-        linhas = sql("SELECT EmpId FROM dbo.Employee WHERE EmpName = '%s'" % COLABORADOR_PADRAO)
+        linhas = sql("SELECT EmpId FROM dbo.Employee WHERE EmpName = '%s' AND EmpComId = 1" % COLABORADOR_PADRAO)
         if not linhas:
             raise Erro("colaborador %r nao encontrado no banco" % COLABORADOR_PADRAO)
         _id_do_padrao.append(int(linhas[0][0]))
@@ -2428,13 +2428,16 @@ _SENHA_EMPRESA = "Ensaio@123"
 _CNPJ_CT59 = "11444777000161"
 _CNPJ_CT60 = "22233344000183"
 _CNPJ_CT61 = "33344455000183"
+_CNPJ_CT62 = "44455566000183"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-61 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-62 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
-    roteiro, porque o ledger e a nota nao deixam apagar o autor."""
+    roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
+    o codigo do produto e a nota colidiriam com os da padrao, e um segundo Admin la confundiria a
+    importacao de NF-e."""
     alvo = "SELECT ComId FROM dbo.Company WHERE ComName LIKE '%s%%'" % PREFIXO.replace("'", "''")
     sql("SET XACT_ABORT ON; BEGIN TRAN; "
         "UPDATE dbo.ProductStockMovement SET PsmUseId = %(admin)d WHERE PsmUseId IN "
@@ -2443,12 +2446,56 @@ def _desfaz_empresas_de_teste(admin):
         "(SELECT id FROM dbo.[User] WHERE UseUsername LIKE '%(usuario)s%%'); "
         "DELETE FROM dbo.[User] WHERE UseUsername LIKE '%(usuario)s%%'; "
         "UPDATE dbo.[User] SET UseComId = 1 WHERE UseComId IN (%(alvo)s); "
-        "UPDATE dbo.Product SET ProComId = 1 WHERE ProComId IN (%(alvo)s); "
+        "DELETE n FROM dbo.InvoiceItem n JOIN dbo.Invoice i ON i.InvId = n.IniInvId WHERE i.InvComId IN (%(alvo)s); "
+        "DELETE FROM dbo.Invoice WHERE InvComId IN (%(alvo)s); "
+        "UPDATE dbo.Product SET ProCodigo = NULL, ProComId = 1 WHERE ProComId IN (%(alvo)s); "
         "UPDATE dbo.Shelf SET SheComId = 1 WHERE SheComId IN (%(alvo)s); "
+        "UPDATE dbo.Employee SET EmpName = '%(prefixo)s ' + EmpName WHERE EmpName = '%(padrao)s' AND EmpComId IN (%(alvo)s); "
         "UPDATE dbo.Employee SET EmpComId = 1 WHERE EmpComId IN (%(alvo)s); "
-        "UPDATE dbo.Invoice SET InvComId = 1 WHERE InvComId IN (%(alvo)s); "
         "DELETE FROM dbo.Company WHERE ComId IN (%(alvo)s); "
-        "COMMIT" % {"alvo": alvo, "usuario": _PREFIXO_USUARIO_EMPRESA, "admin": admin})
+        "COMMIT" % {"alvo": alvo, "usuario": _PREFIXO_USUARIO_EMPRESA, "admin": admin,
+                    "prefixo": PREFIXO.replace("'", "''"), "padrao": COLABORADOR_PADRAO})
+
+
+def _abre_outra_empresa(ctx, codigo, cnpj):
+    """Cria uma empresa no banco com um administrador e um colaborador proprios. Devolve o id dela
+    e o mesmo contexto logado nela; a lista de criados e a mesma, entao os produtos dela saem na
+    limpeza de sempre."""
+    _desfaz_empresas_de_teste(ctx.usuario)
+    nome = "%s %s %s" % (PREFIXO, EXECUCAO, codigo)
+    username = _PREFIXO_USUARIO_EMPRESA + codigo + "_" + EXECUCAO
+    empresa = int(sql("INSERT INTO dbo.Company (ComName, ComCnpj, ComDateRegister, ComActive) "
+                      "OUTPUT INSERTED.ComId VALUES ('%s', '%s', GETDATE(), 1)"
+                      % (nome.replace("'", "''"), cnpj))[0][0])
+    status, corpo = ctx.api("POST", "/api/auth/v1/create", {
+        "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
+    if status != 200:
+        raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s" % (status, _mensagem(corpo)))
+    usuario = id_do_usuario(username)
+    sql("UPDATE dbo.[User] SET UseComId=%d WHERE id=%d" % (empresa, usuario))
+
+    outra = copy.copy(ctx)
+    outra.token, outra.usuario = entrar(username, _SENHA_EMPRESA), usuario
+    outra.funcionario = _cadastra_colaborador(outra, nome, codigo, "1")
+    return empresa, outra
+
+
+def _cadastra_colaborador(ctx, nome, codigo, digito):
+    status, corpo = ctx.api("POST", "/api/storage/employees/v1", {
+        "name": nome, "rg": codigo + digito + EXECUCAO, "cpf": EXECUCAO + digito,
+        "dateRegister": datetime.now().isoformat()})
+    if status != 200 or not isinstance(corpo, dict):
+        raise Erro("colaborador %r nao cadastrado (HTTP %s): %s" % (nome, status, _mensagem(corpo)))
+    return corpo["id"]
+
+
+def _fecha_outra_empresa(ctx):
+    _desfaz_empresas_de_teste(ctx.usuario)
+    # Os produtos saem so na limpeza do fim; ate la, voltam ao colaborador do roteiro para os de
+    # teste poderem sair agora.
+    sql("UPDATE dbo.Product SET ProEmpId=%s WHERE ProEmpId IN (SELECT EmpId FROM dbo.Employee WHERE EmpName LIKE '%s%%')"
+        % ("NULL" if ctx.funcionario is None else int(ctx.funcionario), PREFIXO.replace("'", "''")))
+    _apaga_colaboradores_de_teste()
 
 
 def _ids(token, caminho):
@@ -2691,32 +2738,9 @@ def _referencias_a_outra_empresa(nome, meu, alheio):
 
 @caso("CT-61", "Referencia a outra empresa e recusada como inexistente, sem movimentacao")
 def ct61(ctx):
-    _desfaz_empresas_de_teste(ctx.usuario)
     nome = "%s %s CT61" % (PREFIXO, EXECUCAO)
-    username = _PREFIXO_USUARIO_EMPRESA + "61_" + EXECUCAO
-    colaborador = None
     try:
-        empresa = int(sql("INSERT INTO dbo.Company (ComName, ComCnpj, ComDateRegister, ComActive) "
-                          "OUTPUT INSERTED.ComId VALUES ('%s', '%s', GETDATE(), 1)"
-                          % (nome.replace("'", "''"), _CNPJ_CT61))[0][0])
-        status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-            "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
-        if status != 200:
-            raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
-                       % (status, _mensagem(corpo)))
-        usuario = id_do_usuario(username)
-        sql("UPDATE dbo.[User] SET UseComId=%d WHERE id=%d" % (empresa, usuario))
-
-        # O mesmo contexto, so que logado na outra empresa; a lista de criados e a mesma, entao os
-        # produtos dela saem na limpeza de sempre.
-        outra = copy.copy(ctx)
-        outra.token, outra.usuario = entrar(username, _SENHA_EMPRESA), usuario
-        status, corpo = outra.api("POST", "/api/storage/employees/v1", {
-            "name": nome, "rg": "CT61" + EXECUCAO, "cpf": EXECUCAO + "1",
-            "dateRegister": datetime.now().isoformat()})
-        if status != 200 or not isinstance(corpo, dict):
-            raise Erro("a outra empresa nao cadastrou o colaborador (HTTP %s): %s" % (status, _mensagem(corpo)))
-        colaborador = outra.funcionario = corpo["id"]
+        empresa, outra = _abre_outra_empresa(ctx, "CT61", _CNPJ_CT61)
 
         def monta(lado, sufixo):
             tem = {"prateleira": _cria_prateleira(lado, "CT61 " + sufixo, 10),
@@ -2769,11 +2793,97 @@ def ct61(ctx):
         R.nota("%d referencias cruzadas entre a empresa padrao e a %d, cada uma comparada a um id inexistente"
                % (tentativas, empresa))
     finally:
-        _desfaz_empresas_de_teste(ctx.usuario)
-        if colaborador is not None:
-            sql("UPDATE dbo.Product SET ProEmpId=%s WHERE ProEmpId=%d"
-                % ("NULL" if ctx.funcionario is None else int(ctx.funcionario), colaborador))
-            _apaga_colaboradores_de_teste()
+        _fecha_outra_empresa(ctx)
+
+
+@caso("CT-62", "Codigo de produto, chave de NF-e e colaborador padrao valem por empresa")
+def ct62(ctx):
+    try:
+        empresa, outra = _abre_outra_empresa(ctx, "CT62", _CNPJ_CT62)
+        lados = (("padrao", ctx), ("outra", outra))
+        codigo = _gtin(0)
+
+        def nome(sufixo):
+            return "%s %s CT62 %s" % (PREFIXO, EXECUCAO, sufixo)
+
+        # O mesmo codigo entra nas duas empresas e, dentro de cada uma, so num produto.
+        dono, segundo = {}, {}
+        for lado, quem in lados:
+            dono[lado] = quem.cria_produto(0, "CT62 %s dono" % lado)
+            segundo[lado] = quem.cria_produto(0, "CT62 %s segundo" % lado)
+        for lado, quem in lados:
+            status, corpo = _define_codigo(quem, dono[lado], codigo)
+            R.exige(status == 200, "codigo recusado na empresa %s" % lado, "HTTP %s: %s" % (status, _mensagem(corpo)))
+        for lado, quem in lados:
+            status, corpo = _define_codigo(quem, segundo[lado], codigo)
+            R.exige(status == 400 and nome("%s dono" % lado) in _mensagem(corpo),
+                    "codigo repetido na empresa %s nao foi recusado pelo produto dela" % lado,
+                    "HTTP %s: %s" % (status, _mensagem(corpo)))
+
+        # A mesma nota entra nas duas e, dentro de cada uma, so uma vez. A previa de cada empresa liga
+        # o item ao produto dela e nao conta que a outra ja importou.
+        xml, chave, _ = _nota([(codigo, "Item CT62", "UN", 2, 10.0)])
+        for lado, quem in lados:
+            status, previa = _previa(quem, xml)
+            R.exige(status == 200 and previa["items"][0].get("productId") == dono[lado],
+                    "previa na empresa %s nao ligou o item ao produto dela" % lado, "HTTP %s: %s" % (status, _mensagem(previa)))
+            R.exige(status == 200 and previa.get("importadaEm") is None,
+                    "previa na empresa %s da por importada a nota da outra" % lado, _mensagem(previa))
+            antes, marca = saldos(dono[lado]), ultimo_movimento()
+            status, corpo = _importa(quem, xml, [_item_existente(1, dono[lado], 1, 2)])
+            R.exige(status == 200, "nota recusada na empresa %s" % lado, "HTTP %s: %s" % (status, _mensagem(corpo)))
+            movs = movimentos_depois(marca)
+            R.exige({m["produto"] for m in movs} == {dono[lado]}, "a nota da empresa %s movimentou outro produto" % lado,
+                    "%s" % movs)
+            confere_linhas(movs, [(None, ENTRADA, 2)])
+            confere_carimbo(movs)
+            confere_autor(quem, movs)
+            confere_invariante(dono[lado], antes, {None: 2}, movs)
+        marca = ultimo_movimento()
+        for lado, quem in lados:
+            status, corpo = _importa(quem, xml, [_item_existente(1, dono[lado], 1, 2)])
+            R.exige(status == 400 and "já foi importada" in _mensagem(corpo), "nota reimportada na empresa %s" % lado,
+                    "HTTP %s: %s" % (status, _mensagem(corpo)))
+        confere_linhas(movimentos_depois(marca), [])
+        notas = sorted(int(l[0]) for l in sql("SELECT InvComId FROM dbo.Invoice WHERE InvChave = '%s'" % chave))
+        R.exige(notas == [1, empresa], "a nota nao ficou uma vez em cada empresa", "gravada em %s" % notas)
+
+        # Sem Admin na empresa, o da padrao nao serve: o item e recusado.
+        xml, chave_nova, _ = _nota([(None, "Item novo CT62", "UN", 1, 5.0)])
+        itens = [_item_novo(1, nome("outra novo"), 1, 1)]
+        status, corpo = _importa(outra, xml, itens)
+        R.exige(status == 400 and "nenhum colaborador chamado %s" % COLABORADOR_PADRAO in _mensagem(corpo),
+                "produto novo sem responsavel aceito em empresa sem %s" % COLABORADOR_PADRAO,
+                "HTTP %s: %s" % (status, _mensagem(corpo)))
+        R.exige(_id_pelo_nome(ctx, nome("outra novo")) is None, "a nota recusada criou o produto")
+
+        # Com um Admin em cada empresa, o produto novo fica com o da sua.
+        padrao = {"padrao": colaborador_padrao(),
+                  "outra": _cadastra_colaborador(outra, COLABORADOR_PADRAO, "CT62", "2")}
+        for lado, quem in lados:
+            status, corpo = _importa(quem, xml, [_item_novo(1, nome("%s novo" % lado), 1, 1)])
+            R.exige(status == 200, "nota com produto novo recusada na empresa %s" % lado,
+                    "HTTP %s: %s" % (status, _mensagem(corpo)))
+            novo = _id_pelo_nome(ctx, nome("%s novo" % lado))
+            if R.exige(novo is not None, "produto novo nao foi criado na empresa %s" % lado):
+                responsavel = _produto_no_banco(novo)["responsavel"]
+                R.exige(responsavel == padrao[lado], "produto novo da empresa %s com o responsavel errado" % lado,
+                        "esperado %s, gravado %s" % (padrao[lado], responsavel))
+
+        # Por baixo da checagem da API, e o indice do banco que segura a repeticao na mesma empresa.
+        for indice, comando in (
+                ("UQ_Product_codigo", "UPDATE dbo.Product SET ProCodigo='%s' WHERE ProId=%d" % (codigo, segundo["outra"])),
+                ("UQ_Invoice_chave", "UPDATE dbo.Invoice SET InvChave='%s' WHERE InvChave='%s' AND InvComId=%d"
+                                     % (chave, chave_nova, empresa))):
+            try:
+                sql(comando)
+                R.exige(False, "o banco aceitou a repeticao que o %s devia recusar" % indice)
+            except Erro as e:
+                R.exige(indice in str(e), "o banco recusou a repeticao por outro motivo", str(e)[:200])
+        R.nota("codigo %s e nota %s na padrao e na empresa %d; Admin %s e %s"
+               % (codigo, chave[-8:], empresa, padrao["padrao"], padrao["outra"]))
+    finally:
+        _fecha_outra_empresa(ctx)
 
 
 # --------------------------------------------------------------------------- #
