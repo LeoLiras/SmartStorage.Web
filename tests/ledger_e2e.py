@@ -17,8 +17,10 @@ Saida: relatorio por caso e codigo de saida 1 se houver falha.
 
 import argparse
 import base64
+import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -2425,10 +2427,11 @@ _SENHA_EMPRESA = "Ensaio@123"
 # CNPJs de exemplo com os digitos verificadores certos, diferentes do da empresa padrao.
 _CNPJ_CT59 = "11444777000161"
 _CNPJ_CT60 = "22233344000183"
+_CNPJ_CT61 = "33344455000183"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que o CT-59 e o CT-60 puseram nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-61 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor."""
@@ -2614,6 +2617,157 @@ def ct60(ctx):
         R.exige(int(padroes[0][0]) == 0, "coluna de empresa ainda tem padrao no banco", "%s padroes" % padroes[0][0])
         R.nota("empresa %d: colaborador %d, prateleira %d, produto %d, usuario %s e nota %s nela; produto %d na padrao"
                % (empresa, colaborador, prateleira, produto, usuario_novo, chave[-8:], do_padrao))
+    finally:
+        _desfaz_empresas_de_teste(ctx.usuario)
+        if colaborador is not None:
+            sql("UPDATE dbo.Product SET ProEmpId=%s WHERE ProEmpId=%d"
+                % ("NULL" if ctx.funcionario is None else int(ctx.funcionario), colaborador))
+            _apaga_colaboradores_de_teste()
+
+
+# Nenhuma linha chega a este id: serve de comparacao para o id que existe, mas em outra empresa.
+_ID_INEXISTENTE = 2147480000
+
+
+def _referencias_a_outra_empresa(nome, meu, alheio):
+    """Toda operacao que recebe o id de produto, prateleira, entrada ou colaborador: uma chamada
+    valida em tudo, menos no id que vem de `alheio`. Devolve (descricao, metodo, caminho, corpo)."""
+    agora = datetime.now().isoformat()
+    produtos, alocacoes = "/api/storage/products/v1", "/api/storage/shelf/v1/allocation"
+    vendas, inventario = "/api/storage/sales/v1", "/api/storage/shelf/v1/%d/inventory"
+    notas = "/api/storage/invoices/v1"
+
+    def aloca(produto, prateleira, colaborador=None):
+        return {"productId": produto, "shelfId": prateleira, "productQuantity": 1, "productPrice": 5.0,
+                "employeeId": colaborador, "dateEnter": agora}
+
+    def lote(produto, prateleira, colaborador=None):
+        # O primeiro item e valido: a recusa do segundo nao pode deixa-lo gravado.
+        return {"items": [
+            {"productId": meu["produto"], "shelfId": meu["prateleira"], "qntd": 1, "price": 5.0},
+            {"productId": produto, "shelfId": prateleira, "qntd": 1, "price": 5.0, "employeeId": colaborador}]}
+
+    def cadastro(sufixo):
+        return {"name": nome + sufixo, "descricao": DESCRICAO, "dateRegister": agora, "qntd": 1,
+                "minimumStock": 0, "volume": 0.01, "employeeId": alheio["colaborador"], "proImage": None}
+
+    def nota(item):
+        return {"xml": _nota([(None, "Item CT61", "UN", 2, 10.0)])[0], "items": [item]}
+
+    return [
+        ("alocar em prateleira alheia", "POST", alocacoes, aloca(meu["produto"], alheio["prateleira"])),
+        ("alocar produto alheio", "POST", alocacoes, aloca(alheio["produto"], meu["prateleira"])),
+        ("alocar com colaborador alheio", "POST", alocacoes,
+         aloca(meu["produto"], meu["prateleira"], alheio["colaborador"])),
+        ("lote em prateleira alheia", "POST", alocacoes + "/batch", lote(meu["outro"], alheio["prateleira"])),
+        ("lote com produto alheio", "POST", alocacoes + "/batch", lote(alheio["produto"], meu["prateleira"])),
+        ("lote com colaborador alheio", "POST", alocacoes + "/batch",
+         lote(meu["outro"], meu["prateleira"], alheio["colaborador"])),
+        ("transferir para prateleira alheia", "POST", alocacoes + "/%d/transfer" % meu["entrada"],
+         {"shelfId": alheio["prateleira"]}),
+        ("transferir entrada alheia", "POST", alocacoes + "/%d/transfer" % alheio["entrada"],
+         {"shelfId": meu["prateleira"]}),
+        ("desfazer entrada alheia", "PUT", alocacoes + "/%d" % alheio["entrada"], None),
+        ("contar prateleira alheia", "POST", inventario % alheio["prateleira"],
+         {"reason": "Contagem do roteiro", "items": [{"enterId": alheio["entrada"], "countedQntd": 1}]}),
+        ("contar entrada alheia", "POST", inventario % meu["prateleira"],
+         {"reason": "Contagem do roteiro", "items": [{"enterId": meu["entrada"], "countedQntd": 1},
+                                                     {"enterId": alheio["entrada"], "countedQntd": 1}]}),
+        ("vender entrada alheia", "POST", vendas,
+         {"idEnter": alheio["entrada"], "productId": alheio["alocado"], "qntd": 1, "dateSale": agora}),
+        ("carrinho com entrada alheia", "POST", vendas + "/batch",
+         {"dateSale": agora, "items": [{"idEnter": meu["entrada"], "qntd": 1},
+                                       {"idEnter": alheio["entrada"], "qntd": 1}]}),
+        ("cadastrar produto com colaborador alheio", "POST", produtos, cadastro(" Novo")),
+        ("editar produto com colaborador alheio", "PUT", produtos + "/%d" % meu["produto"], cadastro(" Editado")),
+        ("editar produto alheio", "PUT", produtos + "/%d" % alheio["produto"],
+         dict(cadastro(" Alheio"), employeeId=meu["colaborador"])),
+        ("ajustar produto alheio", "POST", produtos + "/%d/adjust-stock" % alheio["produto"],
+         {"quantity": 1, "reason": "Perda no roteiro"}),
+        ("nota com produto alheio", "POST", notas, nota(_item_existente(1, alheio["produto"], 1, 2))),
+        ("nota com colaborador alheio", "POST", notas, nota(_item_novo(1, nome + " Nota", 1, 2, alheio["colaborador"]))),
+    ]
+
+
+@caso("CT-61", "Referencia a outra empresa e recusada como inexistente, sem movimentacao")
+def ct61(ctx):
+    _desfaz_empresas_de_teste(ctx.usuario)
+    nome = "%s %s CT61" % (PREFIXO, EXECUCAO)
+    username = _PREFIXO_USUARIO_EMPRESA + "61_" + EXECUCAO
+    colaborador = None
+    try:
+        empresa = int(sql("INSERT INTO dbo.Company (ComName, ComCnpj, ComDateRegister, ComActive) "
+                          "OUTPUT INSERTED.ComId VALUES ('%s', '%s', GETDATE(), 1)"
+                          % (nome.replace("'", "''"), _CNPJ_CT61))[0][0])
+        status, corpo = ctx.api("POST", "/api/auth/v1/create", {
+            "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
+        if status != 200:
+            raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
+                       % (status, _mensagem(corpo)))
+        usuario = id_do_usuario(username)
+        sql("UPDATE dbo.[User] SET UseComId=%d WHERE id=%d" % (empresa, usuario))
+
+        # O mesmo contexto, so que logado na outra empresa; a lista de criados e a mesma, entao os
+        # produtos dela saem na limpeza de sempre.
+        outra = copy.copy(ctx)
+        outra.token, outra.usuario = entrar(username, _SENHA_EMPRESA), usuario
+        status, corpo = outra.api("POST", "/api/storage/employees/v1", {
+            "name": nome, "rg": "CT61" + EXECUCAO, "cpf": EXECUCAO + "1",
+            "dateRegister": datetime.now().isoformat()})
+        if status != 200 or not isinstance(corpo, dict):
+            raise Erro("a outra empresa nao cadastrou o colaborador (HTTP %s): %s" % (status, _mensagem(corpo)))
+        colaborador = outra.funcionario = corpo["id"]
+
+        def monta(lado, sufixo):
+            tem = {"prateleira": _cria_prateleira(lado, "CT61 " + sufixo, 10),
+                   "colaborador": lado.funcionario}
+            for papel in ("produto", "outro", "alocado"):
+                tem[papel] = lado.cria_produto(5, "CT61 %s %s" % (sufixo, papel))
+            # O caminho feliz: com tudo da mesma empresa, a alocacao e a venda passam.
+            antes, marca = saldos(tem["alocado"]), ultimo_movimento()
+            if _aloca(lado, tem["alocado"], tem["prateleira"], 3, 9.0) != 200:
+                raise Erro("pre-condicao falhou: alocacao da empresa %s recusada" % sufixo)
+            tem["entrada"] = entrada_de(tem["alocado"], tem["prateleira"])["id"]
+            R.exige(_vende(lado, tem["alocado"], tem["entrada"], 1) == 200,
+                    "venda da propria entrada recusada na empresa %s" % sufixo)
+            movs = movimentos_depois(marca, tem["alocado"])
+            confere_linhas(movs, [(None, ALOCACAO, -3), (tem["prateleira"], ALOCACAO, 3),
+                                  (tem["prateleira"], VENDA, -1)])
+            confere_carimbo(movs)
+            confere_autor(lado, movs)
+            confere_invariante(tem["alocado"], antes, {None: 2, tem["prateleira"]: 2}, movs)
+            return tem
+
+        da_padrao, da_outra = monta(ctx, "Padrao"), monta(outra, "Outra")
+        tabelas = ("ProductStockMovement", "Product", "Enter", "Sale", "Shelf", "Employee", "Invoice")
+        antes = {t: _retrato(t) for t in tabelas}
+
+        tentativas = 0
+        for lado, meu, alheio in ((ctx, da_padrao, da_outra), (outra, da_outra, da_padrao)):
+            quem = "a empresa padrao" if lado is ctx else "a outra empresa"
+            inexistente = dict.fromkeys(alheio, _ID_INEXISTENTE)
+            # A resposta tem de ser a de um id que nunca existiu: so ser recusada nao basta, porque
+            # um motivo diferente ja contaria que o id existe na outra empresa.
+            ids = re.compile(r"\b(%s)\b" % "|".join(str(i) for i in (_ID_INEXISTENTE, *alheio.values())))
+            pares = zip(_referencias_a_outra_empresa(nome, meu, alheio),
+                        _referencias_a_outra_empresa(nome, meu, inexistente))
+            for (descricao, metodo, caminho, corpo), (_, _, caminho_nada, corpo_nada) in pares:
+                tentativas += 1
+                status, resposta = lado.api(metodo, caminho, corpo)
+                status_nada, resposta_nada = lado.api(metodo, caminho_nada, corpo_nada)
+                motivo, motivo_nada = (ids.sub("ID", _mensagem(r)) for r in (resposta, resposta_nada))
+                R.exige(status == 400 and "não encontrad" in motivo,
+                        "%s nao foi recusada como inexistente: %s" % (quem, descricao),
+                        "HTTP %s: %s" % (status, motivo[:200]))
+                R.exige((status, motivo) == (status_nada, motivo_nada),
+                        "%s distingue o id da outra de um inexistente: %s" % (quem, descricao),
+                        "HTTP %s: %s | HTTP %s: %s" % (status, motivo[:200], status_nada, motivo_nada[:200]))
+
+        for tabela, retrato in antes.items():
+            R.exige(_retrato(tabela) == retrato, "as tentativas recusadas mudaram a tabela %s" % tabela,
+                    "antes %s, depois %s" % (retrato, _retrato(tabela)))
+        R.nota("%d referencias cruzadas entre a empresa padrao e a %d, cada uma comparada a um id inexistente"
+               % (tentativas, empresa))
     finally:
         _desfaz_empresas_de_teste(ctx.usuario)
         if colaborador is not None:
