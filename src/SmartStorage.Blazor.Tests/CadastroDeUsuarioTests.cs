@@ -49,7 +49,7 @@ public class CadastroDeUsuarioTests : BunitContext, IAsyncLifetime
 
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        Services.AddSingleton<IAuthService>(new AuthService(api.Cliente(), new AuthStateProvider(_storage), new SessionExpiration()));
+        Services.AddSingleton<IAuthService>(new AuthService(api.Cliente(), new AuthStateProvider(_storage), new SessionExpiration(), new VariablesExtensions()));
         Services.AddSingleton(new VariablesExtensions());
         Services.AddSingleton(new Dialogo(_dialogo, new SessionExpiration()));
         AddAuthorization().SetAuthorized("admin").SetRoles("Administrador").SetClaims(new Claim("unique_name", "admin"));

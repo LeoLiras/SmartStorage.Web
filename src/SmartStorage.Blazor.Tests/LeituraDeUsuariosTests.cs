@@ -4,6 +4,7 @@ using NSubstitute;
 using SmartStorage.Blazor.Authentication;
 using SmartStorage.Blazor.Provider;
 using SmartStorage.Blazor.Services;
+using SmartStorage.Blazor.Utils.Variables;
 using SmartStorage.Shared.Enum;
 
 namespace SmartStorage.Blazor.Tests;
@@ -20,7 +21,7 @@ public class LeituraDeUsuariosTests
     private static readonly object Admin = new { id = 1, username = "admin", fullName = "Administrador", type = 1 };
 
     private static AuthService Servico(ApiFalsa api)
-        => new(api.Cliente(), new AuthStateProvider(Substitute.For<IJSRuntime>()), new SessionExpiration());
+        => new(api.Cliente(), new AuthStateProvider(Substitute.For<IJSRuntime>()), new SessionExpiration(), new VariablesExtensions());
 
     [Fact]
     public async Task Lista_os_usuarios_com_o_papel_da_api()

@@ -52,7 +52,7 @@ public class AtivacaoDeUsuarioTests : BunitContext, IAsyncLifetime
 
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        Services.AddSingleton<IAuthService>(new AuthService(api.Cliente(), new AuthStateProvider(Substitute.For<IJSRuntime>()), new SessionExpiration()));
+        Services.AddSingleton<IAuthService>(new AuthService(api.Cliente(), new AuthStateProvider(Substitute.For<IJSRuntime>()), new SessionExpiration(), new VariablesExtensions()));
         Services.AddSingleton(new VariablesExtensions { User = new UserAccountVO { Id = 1, Username = "admin" } });
         Services.AddSingleton(new Dialogo(_dialogo, new SessionExpiration()));
         AddAuthorization().SetAuthorized("admin").SetRoles("Administrador").SetClaims(new Claim("unique_name", "admin"));

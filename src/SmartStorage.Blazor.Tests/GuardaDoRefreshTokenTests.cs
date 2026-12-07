@@ -7,6 +7,7 @@ using Microsoft.JSInterop;
 using SmartStorage.Blazor.Authentication;
 using SmartStorage.Blazor.Provider;
 using SmartStorage.Blazor.Services;
+using SmartStorage.Blazor.Utils.Variables;
 using SmartStorage.Shared.VO;
 
 namespace SmartStorage.Blazor.Tests;
@@ -41,7 +42,7 @@ public class GuardaDoRefreshTokenTests : BunitContext, IAsyncLifetime
 
         JSInterop.Mode = JSRuntimeMode.Loose;
         var js = Services.GetRequiredService<IJSRuntime>();
-        var servico = new AuthService(api.Cliente(), new AuthStateProvider(js), new SessionExpiration());
+        var servico = new AuthService(api.Cliente(), new AuthStateProvider(js), new SessionExpiration(), new VariablesExtensions());
 
         await servico.Login(new UserVO { Username = "admin", Password = "admin123" });
 

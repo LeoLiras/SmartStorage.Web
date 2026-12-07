@@ -3,6 +3,7 @@ using System.Net.Http;
 using SmartStorage.Blazor.Authentication;
 using SmartStorage.Blazor.Provider;
 using SmartStorage.Blazor.Services;
+using SmartStorage.Blazor.Utils.Variables;
 
 namespace SmartStorage.Blazor.Tests;
 
@@ -36,7 +37,7 @@ public class SairDaSessaoTests
             BaseAddress = new Uri("http://localhost/"),
         };
 
-        await new AuthService(http, provedor, new SessionExpiration()).Logout();
+        await new AuthService(http, provedor, new SessionExpiration(), new VariablesExtensions()).Logout();
 
         return (provedor, notificou);
     }

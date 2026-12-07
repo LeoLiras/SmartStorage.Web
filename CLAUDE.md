@@ -153,6 +153,21 @@ Quem troca o carimbo: desativar (`PATCH /api/auth/v1/{userId}/active`) e a rota 
 
 Token sem `session_stamp` também é recusado: **depois do deploy, todos entram de novo uma vez**, porque os tokens emitidos antes da #33 não têm carimbo. `ChecagemDaSessaoTests` (`SmartStorage.Configurations.Tests`) testa a checagem com um `IUserSessionStore` falso; a `ApiEmMemoria` da AuthenticationAPI a desliga, porque não tem banco e os tokens dos testes não levam carimbo. O CT-57 do roteiro confere a cadeia com o banco real.
 
+### Separação por empresa
+
+Todo usuário e todo dado pertencem a uma `Company`, e a empresa da requisição é sempre a da claim `company_id` do token, lida pelo `ICompanyContext`; nenhum VO de entrada carrega esse campo. A separação mora no `SmartStorageContext`, em dois pontos que valem para todos os serviços:
+
+- **Leitura:** `ApplyCompanyFilters` põe um global query filter em `User`, `Product`, `Shelf`, `Employee` e `Invoice` pelo próprio `ComId`, e em `Enter`, `Sale`, `ProductStockMovement` e `InvoiceItem` pela empresa do produto. Business e repositório não filtram nada à mão, e um ID de outra empresa volta vazio e cai na recusa de "não encontrado" de sempre, igual à de um ID que nunca existiu. Sem empresa na requisição, nada aparece.
+- **Gravação:** o `SaveChanges` põe a empresa do token nos registros novos que vieram sem `ComId`; sem empresa na requisição, a gravação falha.
+
+**`IgnoreQueryFilters()` só é permitido na busca de usuário pelo username**, que roda antes de haver empresa na requisição: `UserRepository.FindByUsername` (login, refresh e username repetido, que é único no sistema todo) e `UserSessionStore.FindAsync` (checagem da sessão). A #40 acrescenta o dos administradores de cada empresa (D-41); em qualquer outro lugar ele vaza dados de uma empresa para outra.
+
+Entidade nova com dado de empresa precisa do filtro e de um caso em `FiltroPorEmpresaTests`; se tiver `ComId` próprio, precisa também entrar no `CompanyColumns` do contexto. Quem consome fila não tem token, então a mensagem leva a empresa, como o `LowStockAlertVO`.
+
+No Blazor, o `VariablesExtensions` vive enquanto a aba estiver aberta, e sair e entrar não recarrega a página. Por isso o `AuthService` chama o `Clear()` dele em toda entrada e saída, antes de avisar as telas: sem isso, quem entrava em seguida via os colaboradores da empresa anterior. Propriedade nova ali entra no `Clear()`, e o `TrocaDeUsuarioTests` falha se faltar.
+
+Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco.
+
 ## Banco
 
 Modelos com prefixo de três letras por tabela (`ProId`, `ProName`, `EmpId`, `EntQntd`, `SalEntId`). **`Product` não tem FK para `Shelf`** — `Enter` é a tabela de junção (produto alocado em prateleira, com quantidade e preço), e `Sale` referencia `Enter`, não `Product`.

@@ -2,6 +2,7 @@
 using SmartStorage.Blazor.Provider;
 using SmartStorage.Blazor.Services.IServices;
 using SmartStorage.Blazor.Utils.API;
+using SmartStorage.Blazor.Utils.Variables;
 using SmartStorage.Shared.VO;
 using System.Net.Http.Json;
 
@@ -14,12 +15,14 @@ namespace SmartStorage.Blazor.Services
         private readonly HttpClient http;
         private readonly AuthStateProvider authProvider;
         private readonly SessionExpiration session;
+        private readonly VariablesExtensions app;
 
-        public AuthService(HttpClient http, AuthStateProvider authProvider, SessionExpiration session)
+        public AuthService(HttpClient http, AuthStateProvider authProvider, SessionExpiration session, VariablesExtensions app)
         {
             this.http = http;
             this.authProvider = authProvider;
             this.session = session;
+            this.app = app;
         }
 
         public async Task Login(UserVO user)
@@ -39,6 +42,8 @@ namespace SmartStorage.Blazor.Services
                 if (responseSignIn.IsSuccessStatusCode)
                 {
                     var token = await responseSignIn.Content.ReadFromJsonAsync<TokenVO>();
+
+                    app.Clear();
 
                     await authProvider.Login(token.AccessToken, token.RefreshToken);
                 }
@@ -66,6 +71,8 @@ namespace SmartStorage.Blazor.Services
                 // Sair não depende da API: com o revoke fora do ar, o navegador fica sem os
                 // tokens do mesmo jeito, e o refresh token vence no fim da sessão.
             }
+
+            app.Clear();
 
             await authProvider.Logout();
         }

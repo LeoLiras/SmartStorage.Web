@@ -29,6 +29,24 @@ namespace SmartStorage.Blazor.Utils.Variables
 
         #endregion
 
+        #region Methods
+
+        // Este objeto vive enquanto a aba estiver aberta, e sair e entrar não recarrega a página:
+        // sem limpar, quem entra em seguida vê o que era de outro usuário, até de outra empresa.
+        public void Clear()
+        {
+            Employees = new();
+            ProductInStock = new();
+            ProductEntries = new();
+            Shelves = new();
+            Sales = new();
+            ActualProduct = null;
+            ActualEntry = null;
+            User = new();
+        }
+
+        #endregion
+
         #region Pages
 
         public string productsInStockPage { get; } = "products";
