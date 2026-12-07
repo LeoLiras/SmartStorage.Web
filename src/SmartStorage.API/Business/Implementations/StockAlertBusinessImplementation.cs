@@ -1,6 +1,7 @@
 using SmartStorage_API.Model.Context;
 using SmartStorage_API.RabbitMQSender;
 using SmartStorage_API.Repository.Interfaces;
+using SmartStorage_Shared.Model;
 using SmartStorage_Shared.VO;
 
 namespace SmartStorage_API.Service.Implementations
@@ -49,29 +50,39 @@ namespace SmartStorage_API.Service.Implementations
             if (totalBefore < product.ProMinimumStock || totalAfter >= product.ProMinimumStock)
                 return;
 
-            var alert = new LowStockAlertVO
-            {
-                ProductId = product.ProId,
-                ProductName = product.ProName,
-                MinimumStock = product.ProMinimumStock,
-                TotalQntd = totalAfter,
-                WarehouseQntd = product.ProQntd,
-                ShelvesQntd = totalAfter - product.ProQntd,
-                Origin = origin,
-            };
-
             try
             {
+                var companyName = _context.Companies
+                    .Where(c => c.ComId == product.ProComId)
+                    .Select(c => c.ComName)
+                    .FirstOrDefault();
+
+                var alert = BuildAlert(product, companyName, totalAfter, origin);
+
                 _messageSender.SendMessage(alert, LowStockAlertVO.QueueName);
 
-                _logger.LogInformation("Alerta de estoque mínimo publicado para o produto {ProductId}: total {Total}, mínimo {Minimum}, origem {Origin}.",
-                    product.ProId, totalAfter, product.ProMinimumStock, origin);
+                _logger.LogInformation("Alerta de estoque mínimo publicado para o produto {ProductId}: total {Total}, mínimo {Minimum}, origem {Origin}, empresa {CompanyId}.",
+                    product.ProId, totalAfter, product.ProMinimumStock, origin, alert.CompanyId);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Falha ao publicar o alerta de estoque mínimo do produto {ProductId}.", product.ProId);
             }
         }
+
+        public static LowStockAlertVO BuildAlert(Product product, string companyName, int totalQntd, string origin)
+            => new()
+            {
+                CompanyId = product.ProComId,
+                CompanyName = companyName,
+                ProductId = product.ProId,
+                ProductName = product.ProName,
+                MinimumStock = product.ProMinimumStock,
+                TotalQntd = totalQntd,
+                WarehouseQntd = product.ProQntd,
+                ShelvesQntd = totalQntd - product.ProQntd,
+                Origin = origin,
+            };
 
         #endregion
     }

@@ -6,6 +6,11 @@ namespace SmartStorage_Shared.VO
     {
         public const string QueueName = "lowstockemailqueue";
 
+        // Quem consome a fila não tem token, então a empresa vai na mensagem.
+        public int CompanyId { get; set; }
+
+        public string CompanyName { get; set; }
+
         public int ProductId { get; set; }
 
         public string ProductName { get; set; }

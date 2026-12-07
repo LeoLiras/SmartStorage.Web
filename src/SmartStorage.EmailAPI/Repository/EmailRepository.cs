@@ -51,6 +51,7 @@ namespace SmartStorage.EmailAPI.Repository
             var subject = $"Estoque abaixo do mínimo: {alert.ProductName}";
 
             var body = "Prezado, o estoque de um produto ficou abaixo do mínimo definido:\n\n" +
+                $"Empresa: {alert.CompanyName}\n" +
                 $"Produto: {alert.ProductName}\n" +
                 $"Estoque total: {alert.TotalQntd}\n" +
                 $"Depósito: {alert.WarehouseQntd} · Prateleiras: {alert.ShelvesQntd}\n" +

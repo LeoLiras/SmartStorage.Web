@@ -1288,8 +1288,11 @@ def ct34(ctx):
     alertas = logs_api.count(publicado)
     R.exige(alertas == 1, "alerta devia sair so na venda que cruzou o minimo (7 -> 5)",
             "publicados %d" % alertas)
-    R.exige("origem Venda" in next((l for l in logs_api.splitlines() if publicado in l), ""),
-            "alerta nao registrou a venda como origem")
+    linha = next((l for l in logs_api.splitlines() if publicado in l), "")
+    R.exige("origem Venda" in linha, "alerta nao registrou a venda como origem")
+    empresa = _empresa_gravada("Product", "ProComId", "ProId", pid)
+    R.exige("empresa %d." % empresa in linha, "alerta nao levou a empresa do produto",
+            "esperado %d, log %r" % (empresa, linha))
     R.exige(enviado in logs_email, "EmailAPI nao registrou o envio do e-mail em 60 s")
     R.nota("minimo 6: alocacao e venda para 7 sem aviso, venda para 5 avisa, venda para 4 nao repete")
 
