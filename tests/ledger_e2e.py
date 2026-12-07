@@ -18,6 +18,7 @@ Saida: relatorio por caso e codigo de saida 1 se houver falha.
 import argparse
 import base64
 import copy
+import io
 import json
 import os
 import re
@@ -26,6 +27,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from datetime import datetime, timedelta, timezone
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2429,10 +2431,11 @@ _CNPJ_CT59 = "11444777000161"
 _CNPJ_CT60 = "22233344000183"
 _CNPJ_CT61 = "33344455000183"
 _CNPJ_CT62 = "44455566000183"
+_CNPJ_CT63 = "55566677000183"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-62 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-63 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -2882,6 +2885,117 @@ def ct62(ctx):
                 R.exige(indice in str(e), "o banco recusou a repeticao por outro motivo", str(e)[:200])
         R.nota("codigo %s e nota %s na padrao e na empresa %d; Admin %s e %s"
                % (codigo, chave[-8:], empresa, padrao["padrao"], padrao["outra"]))
+    finally:
+        _fecha_outra_empresa(ctx)
+
+
+# Ano sem nenhuma venda de verdade, para o mes do caso so ter as vendas que ele pos la.
+_ANO_CT63 = 1990
+
+
+def _baixa(token, caminho):
+    """Como o http(), mas com o corpo em bytes: o Excel e o PDF nao sao texto."""
+    req = urllib.request.Request(GATEWAY + caminho, method="GET")
+    req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def _conteudo_do_excel(arquivo):
+    """Os textos da planilha e quantas linhas ela tem, com o cabecalho."""
+    with zipfile.ZipFile(io.BytesIO(arquivo)) as z:
+        textos = "".join(z.read(n).decode("utf-8") for n in z.namelist()
+                         if n.endswith("sharedStrings.xml") or "/worksheets/sheet" in n)
+        linhas = sum(len(re.findall(r"<(?:\w+:)?row\b", z.read(n).decode("utf-8")))
+                     for n in z.namelist() if "/worksheets/sheet" in n)
+    return textos, linhas
+
+
+@caso("CT-63", "Relatorio e dashboard de uma empresa nao tem dados da outra")
+def ct63(ctx):
+    relatorios = "/api/storage/reports/v1/"
+    pergunta = "/api/storage/ai/v1/analyse-sales"
+    try:
+        empresa, outra = _abre_outra_empresa(ctx, "CT63", _CNPJ_CT63)
+
+        def monta(lado, sufixo, preco, quantidade, mes_so_dela):
+            tem = {"quem": lado, "nome": "%s %s CT63 %s" % (PREFIXO, EXECUCAO, sufixo),
+                   "produto": lado.cria_produto(20, "CT63 " + sufixo),
+                   "prateleira": _cria_prateleira(lado, "CT63 " + sufixo, 10),
+                   "total": preco * quantidade, "unidades": quantidade, "mes": mes_so_dela}
+            if _aloca(lado, tem["produto"], tem["prateleira"], 3 * quantidade, preco) != 200:
+                raise Erro("pre-condicao falhou: alocacao da empresa %s recusada" % sufixo)
+            entrada = entrada_de(tem["produto"], tem["prateleira"])["id"]
+            for _ in range(3):
+                if _vende(lado, tem["produto"], entrada, quantidade) != 200:
+                    raise Erro("pre-condicao falhou: venda da empresa %s recusada" % sufixo)
+            vendas = [int(l[0]) for l in sql("SELECT SalId FROM dbo.Sale WHERE SalEntId=%d ORDER BY SalId" % entrada)]
+            # Uma venda fica hoje, para a cobertura do estoque; as outras vao, no banco, para um mes
+            # em que so esta empresa vendeu e para marco, em que as duas venderam.
+            for venda, mes in zip(vendas, (mes_so_dela, 3)):
+                sql("UPDATE dbo.Sale SET SalDateSale='%d%02d15' WHERE SalId=%d" % (_ANO_CT63, mes, venda))
+            return tem
+
+        padrao = monta(ctx, "Padrao", 10.0, 1, 1)
+        da_outra = monta(outra, "Outra", 7.0, 2, 2)
+
+        for lado, dela, alheia in (("padrao", padrao, da_outra), ("outra", da_outra, padrao)):
+            token = dela["quem"].token
+
+            def periodo(mes):
+                return "?month=%d&year=%d" % (mes, _ANO_CT63)
+
+            # No mes em que so a outra vendeu nao ha o que exportar; no seu, ha.
+            for arquivo, assinatura in (("export-excel", b"PK"), ("export-pdf", b"%PDF")):
+                status, corpo = _baixa(token, relatorios + arquivo + periodo(dela["mes"]))
+                R.exige(status == 200 and corpo.startswith(assinatura),
+                        "%s recusado na empresa %s" % (arquivo, lado), "HTTP %s: %r" % (status, corpo[:200]))
+                status, corpo = _baixa(token, relatorios + arquivo + periodo(alheia["mes"]))
+                R.exige(status == 400 and "Não há vendas" in corpo.decode("utf-8", "replace"),
+                        "%s da empresa %s tem as vendas da outra" % (arquivo, lado), "HTTP %s: %r" % (status, corpo[:200]))
+
+            # No mes em que as duas venderam, a planilha so traz a propria venda.
+            status, corpo = _baixa(token, relatorios + "export-excel" + periodo(3))
+            if R.exige(status == 200, "planilha de marco recusada na empresa %s" % lado, "HTTP %s: %r" % (status, corpo[:200])):
+                textos, linhas = _conteudo_do_excel(corpo)
+                R.exige(dela["nome"] in textos, "planilha da empresa %s sem a propria venda" % lado)
+                R.exige(alheia["nome"] not in textos, "planilha da empresa %s com a venda da outra" % lado)
+                R.exige(linhas == 2, "planilha da empresa %s com vendas a mais" % lado, "%d linhas com o cabecalho" % linhas)
+
+            status, painel = http("GET", relatorios + "dashboard" + periodo(3), token=token)
+            if not R.exige(status == 200 and isinstance(painel, dict), "dashboard recusado na empresa %s" % lado,
+                           "HTTP %s: %s" % (status, _mensagem(painel))):
+                continue
+            R.exige((painel["revenue"], painel["units"], painel["salesCount"]) == (dela["total"], dela["unidades"], 1),
+                    "dashboard da empresa %s soma vendas da outra" % lado,
+                    "faturamento %s, unidades %s, vendas %s" % (painel["revenue"], painel["units"], painel["salesCount"]))
+            R.exige([i["product"] for i in painel["topProductsByUnits"]] == [dela["nome"]],
+                    "mais vendidos da empresa %s com produto da outra" % lado, "%s" % painel["topProductsByUnits"])
+            meses = {m["month"]: m["revenue"] for m in painel["monthlySales"] if m["revenue"]}
+            R.exige(meses == {dela["mes"]: dela["total"], 3: dela["total"]},
+                    "vendas do ano da empresa %s com as da outra" % lado, "%s" % meses)
+            R.exige(alheia["nome"] not in _mensagem(painel), "dashboard da empresa %s cita a outra" % lado)
+            if lado == "outra":
+                # A empresa nova so tem o que o caso criou, entao o estoque dela e conhecido por inteiro.
+                R.exige([i["shelf"] for i in painel["shelfOccupancy"]] == [dela["nome"]],
+                        "ocupacao da outra empresa com prateleira alheia", "%s" % painel["shelfOccupancy"])
+                R.exige([i["product"] for i in painel["coverage"]] == [dela["nome"]],
+                        "cobertura da outra empresa com produto alheio", "%s" % painel["coverage"])
+                R.exige((painel["productsWithoutCost"], painel["stockValue"], painel["idleCapital"]) == (1, 0, []),
+                        "valor do estoque da outra empresa com produto alheio", _mensagem(painel)[:300])
+
+            # A pergunta vazia e recusada antes de chegar ao provedor da IA: o 400, e nao 401, mostra
+            # que o token passou pelo gateway, sem gastar a cota a cada execucao do roteiro.
+            status, corpo = http("POST", pergunta, {"aiQuestion": " "}, token)
+            R.exige(status == 400, "o token da empresa %s nao chegou a AIAPI" % lado, "HTTP %s: %s" % (status, _mensagem(corpo)))
+
+        for metodo, caminho in [("GET", relatorios + r) for r in ("export-excel", "export-pdf", "dashboard")] + [("POST", pergunta)]:
+            status, _ = http(metodo, caminho, {"aiQuestion": " "} if metodo == "POST" else None)
+            R.exige(status == 401, "%s respondeu sem token" % caminho, "HTTP %s" % status)
+        R.nota("empresa %d: %s por mes; padrao: %s" % (empresa, da_outra["total"], padrao["total"]))
     finally:
         _fecha_outra_empresa(ctx)
 

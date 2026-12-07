@@ -40,7 +40,7 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 62 casos, ~9 min
+python tests/ledger_e2e.py              # os 63 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -137,7 +137,7 @@ Os dois serviços só leem o banco: referenciam `SmartStorage.Infraestructure` e
 
 No Insights, o mesmo seletor de mês e ano (o corrente e os quatro anteriores) serve ao dashboard e aos exports, e a tela não baixa mais a lista de vendas. Nos gráficos por item (mais vendidos, ocupação, cobertura e capital parado) cada barra é uma série com o nome completo, porque o tooltip do `MudChart` só mostra o nome da série, o rótulo do eixo e o valor; por isso esses gráficos não têm legenda.
 
-O roteiro e2e não chama esses endpoints. `InsightsTests` (bUnit) cobre só o lado da tela: o mês e o ano vão no pedido do dashboard, nada é pedido às vendas, cards e gráficos aparecem, e `AiService` e `ReportsService` lançam `ApiException` em resposta de erro, como os demais serviços, com o Insights mostrando o aviso sem travar os seletores nem pôr o erro da IA no chat.
+Do roteiro e2e, só o CT-63 chama esses endpoints, para conferir que o relatório e o dashboard de uma empresa não têm dados da outra; à IA ele só manda a pergunta vazia, recusada antes do Gemini, para não gastar cota. `InsightsTests` (bUnit) cobre só o lado da tela: o mês e o ano vão no pedido do dashboard, nada é pedido às vendas, cards e gráficos aparecem, e `AiService` e `ReportsService` lançam `ApiException` em resposta de erro, como os demais serviços, com o Insights mostrando o aviso sem travar os seletores nem pôr o erro da IA no chat.
 
 ### Papéis
 
