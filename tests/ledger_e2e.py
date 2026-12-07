@@ -26,6 +26,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime, timedelta, timezone
@@ -2435,10 +2436,11 @@ _CNPJ_CT60 = "22233344000183"
 _CNPJ_CT61 = "33344455000183"
 _CNPJ_CT62 = "44455566000183"
 _CNPJ_CT63 = "55566677000183"
+_CNPJ_CT64 = "66677788000183"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-63 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-64 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -2742,6 +2744,25 @@ def _referencias_a_outra_empresa(nome, meu, alheio):
     ]
 
 
+def _exige_como_inexistente(lado, quem, alheio, chamadas):
+    """Faz cada chamada de chamadas(ids) com os ids da outra empresa e de novo com um que nunca existiu.
+    A resposta tem de ser a mesma: so ser recusada nao basta, porque um motivo diferente ja contaria
+    que o id existe na outra empresa. Devolve quantas chamadas conferiu."""
+    ids = re.compile(r"\b(%s)\b" % "|".join(str(i) for i in (_ID_INEXISTENTE, *alheio.values())))
+    pares = list(zip(chamadas(alheio), chamadas(dict.fromkeys(alheio, _ID_INEXISTENTE))))
+    for (descricao, metodo, caminho, corpo), (_, _, caminho_nada, corpo_nada) in pares:
+        status, resposta = lado.api(metodo, caminho, corpo)
+        status_nada, resposta_nada = lado.api(metodo, caminho_nada, corpo_nada)
+        motivo, motivo_nada = (ids.sub("ID", _mensagem(r)) for r in (resposta, resposta_nada))
+        R.exige(status == 400 and "não encontrad" in motivo,
+                "%s nao foi recusada como inexistente: %s" % (quem, descricao),
+                "HTTP %s: %s" % (status, motivo[:200]))
+        R.exige((status, motivo) == (status_nada, motivo_nada),
+                "%s distingue o id da outra de um inexistente: %s" % (quem, descricao),
+                "HTTP %s: %s | HTTP %s: %s" % (status, motivo[:200], status_nada, motivo_nada[:200]))
+    return len(pares)
+
+
 @caso("CT-61", "Referencia a outra empresa e recusada como inexistente, sem movimentacao")
 def ct61(ctx):
     nome = "%s %s CT61" % (PREFIXO, EXECUCAO)
@@ -2775,23 +2796,8 @@ def ct61(ctx):
         tentativas = 0
         for lado, meu, alheio in ((ctx, da_padrao, da_outra), (outra, da_outra, da_padrao)):
             quem = "a empresa padrao" if lado is ctx else "a outra empresa"
-            inexistente = dict.fromkeys(alheio, _ID_INEXISTENTE)
-            # A resposta tem de ser a de um id que nunca existiu: so ser recusada nao basta, porque
-            # um motivo diferente ja contaria que o id existe na outra empresa.
-            ids = re.compile(r"\b(%s)\b" % "|".join(str(i) for i in (_ID_INEXISTENTE, *alheio.values())))
-            pares = zip(_referencias_a_outra_empresa(nome, meu, alheio),
-                        _referencias_a_outra_empresa(nome, meu, inexistente))
-            for (descricao, metodo, caminho, corpo), (_, _, caminho_nada, corpo_nada) in pares:
-                tentativas += 1
-                status, resposta = lado.api(metodo, caminho, corpo)
-                status_nada, resposta_nada = lado.api(metodo, caminho_nada, corpo_nada)
-                motivo, motivo_nada = (ids.sub("ID", _mensagem(r)) for r in (resposta, resposta_nada))
-                R.exige(status == 400 and "não encontrad" in motivo,
-                        "%s nao foi recusada como inexistente: %s" % (quem, descricao),
-                        "HTTP %s: %s" % (status, motivo[:200]))
-                R.exige((status, motivo) == (status_nada, motivo_nada),
-                        "%s distingue o id da outra de um inexistente: %s" % (quem, descricao),
-                        "HTTP %s: %s | HTTP %s: %s" % (status, motivo[:200], status_nada, motivo_nada[:200]))
+            tentativas += _exige_como_inexistente(
+                lado, quem, alheio, lambda ids: _referencias_a_outra_empresa(nome, meu, ids))
 
         for tabela, retrato in antes.items():
             R.exige(_retrato(tabela) == retrato, "as tentativas recusadas mudaram a tabela %s" % tabela,
@@ -2999,6 +3005,151 @@ def ct63(ctx):
             status, _ = http(metodo, caminho, {"aiQuestion": " "} if metodo == "POST" else None)
             R.exige(status == 401, "%s respondeu sem token" % caminho, "HTTP %s" % status)
         R.nota("empresa %d: %s por mes; padrao: %s" % (empresa, da_outra["total"], padrao["total"]))
+    finally:
+        _fecha_outra_empresa(ctx)
+
+
+def _rotas_por_id(nome, alheio):
+    """As rotas que levam o id no caminho e que o CT-61 nao cobre: abrir, editar, excluir e devolver."""
+    agora = datetime.now().isoformat()
+    produto, prateleira = "/api/storage/products/v1/%(produto)d" % alheio, "/api/storage/shelf/v1/%(prateleira)d" % alheio
+    entrada = "/api/storage/shelf/v1/allocation/%(entrada)d" % alheio
+    colaborador, venda = "/api/storage/employees/v1/%(colaborador)d" % alheio, "/api/storage/sales/v1/%(venda)d" % alheio
+    return [
+        ("abrir produto", "GET", produto, None),
+        ("abrir prateleira", "GET", prateleira, None),
+        ("abrir entrada", "GET", entrada, None),
+        ("abrir colaborador", "GET", colaborador, None),
+        ("abrir venda", "GET", venda, None),
+        ("editar venda", "PUT", venda, {"idEnter": alheio["entrada"], "productId": alheio["produto"], "qntd": 1}),
+        ("devolver venda", "POST", venda + "/return", {"quantity": 1}),
+        ("cancelar venda", "DELETE", venda, None),
+        ("editar prateleira", "PUT", prateleira, {"name": nome + " Alheia", "dataRegister": agora, "volume": 20}),
+        ("excluir prateleira", "DELETE", prateleira, None),
+        ("editar colaborador", "PUT", colaborador,
+         {"name": nome + " Alheio", "rg": "CT64X" + EXECUCAO, "cpf": EXECUCAO + "9", "dateRegister": agora}),
+        ("excluir colaborador", "DELETE", colaborador, None),
+    ]
+
+
+@caso("CT-64", "Duas empresas operam lado a lado sem uma ver nem mexer na outra")
+def ct64(ctx):
+    nome = "%s %s CT64" % (PREFIXO, EXECUCAO)
+    painel, planilha = "/api/storage/reports/v1/dashboard", "/api/storage/reports/v1/export-excel"
+    try:
+        empresa, outra = _abre_outra_empresa(ctx, "CT64", _CNPJ_CT64)
+
+        def monta(lado, sufixo, colaborador, vezes, preco):
+            # Quantidades e precos diferentes em cada empresa, para uma troca entre elas aparecer.
+            return {"lado": lado, "quem": "a empresa %s" % sufixo, "nome": "%s %s" % (nome, sufixo), "sufixo": sufixo,
+                    "colaborador": colaborador, "preco": preco, "prateleira": _cria_prateleira(lado, "CT64 " + sufixo, 10),
+                    "entra": 10 * vezes, "aloca": 6 * vezes, "vende": 4 * vezes, "devolve": vezes, "nota": 5 * vezes}
+
+        # O colaborador da padrao tambem e descartavel: se a trava regredir, a outra exclui este, e nao o do seed.
+        padrao = monta(ctx, "Padrao", _cadastra_colaborador(ctx, nome, "CT64", "3"), 1, 10.0)
+        da_outra = monta(outra, "Outra", outra.funcionario, 2, 7.0)
+        lados = ((padrao, da_outra), (da_outra, padrao))
+
+        def le_painel(dela):
+            status, corpo = dela["lado"].api("GET", painel)
+            if status != 200 or not isinstance(corpo, dict):
+                raise Erro("dashboard recusado para %s (HTTP %s): %s" % (dela["quem"], status, _mensagem(corpo)))
+            return corpo
+
+        antes_do_caso = {dela["sufixo"]: le_painel(dela) for dela, _ in lados}
+
+        def confere_passo(dela, antes, movs, linhas):
+            # Sem filtrar por produto: o que uma empresa faz so pode gerar lancamento no produto dela.
+            R.exige({m["produto"] for m in movs} == {dela["produto"]},
+                    "a operacao de %s movimentou outro produto" % dela["quem"], "%s" % movs)
+            confere_linhas(movs, linhas)
+            confere_carimbo(movs)
+            confere_autor(dela["lado"], movs)
+            confere_invariante(dela["produto"], antes, {}, movs)
+
+        for dela, _ in lados:
+            marca = ultimo_movimento()
+            dela["produto"] = dela["lado"].cria_produto(dela["entra"], "CT64 " + dela["sufixo"])
+            confere_passo(dela, {}, movimentos_depois(marca), [(None, ENTRADA, dela["entra"])])
+
+        def passo(descricao, faz, linhas):
+            # Cada passo corre nas duas empresas antes do seguinte, para as operacoes se intercalarem.
+            for dela, alheia in lados:
+                antes, antes_alheia, marca = saldos(dela["produto"]), saldos(alheia["produto"]), ultimo_movimento()
+                status = faz(dela)
+                if status != 200:
+                    raise Erro("%s recusada para %s (HTTP %s)" % (descricao, dela["quem"], status))
+                confere_passo(dela, antes, movimentos_depois(marca), linhas(dela))
+                R.exige(saldos(alheia["produto"]) == antes_alheia,
+                        "%s de %s mudou o saldo da outra" % (descricao, dela["quem"]))
+
+        passo("alocacao", lambda d: _aloca(d["lado"], d["produto"], d["prateleira"], d["aloca"], d["preco"]),
+              lambda d: [(None, ALOCACAO, -d["aloca"]), (d["prateleira"], ALOCACAO, d["aloca"])])
+        for dela, _ in lados:
+            dela["entrada"] = entrada_de(dela["produto"], dela["prateleira"])["id"]
+        passo("venda", lambda d: _vende(d["lado"], d["produto"], d["entrada"], d["vende"]),
+              lambda d: [(d["prateleira"], VENDA, -d["vende"])])
+        for dela, _ in lados:
+            dela["venda"] = int(sql("SELECT MAX(SalId) FROM dbo.Sale WHERE SalEntId=%d" % dela["entrada"])[0][0])
+        passo("devolucao", lambda d: _devolve(d["lado"], d["venda"], d["devolve"])[0],
+              lambda d: [(None, DEVOLUCAO, d["devolve"])])
+        passo("nota", lambda d: _importa(d["lado"], _nota([(None, "Item CT64", "UN", d["nota"], 50.0)])[0],
+                                         [_item_existente(1, d["produto"], 1, d["nota"])])[0],
+              lambda d: [(None, ENTRADA, d["nota"])])
+
+        for dela, alheia in lados:
+            lado, quem = dela["lado"], dela["quem"]
+            so_dela = dela is da_outra  # a empresa nova so tem o que o caso criou
+
+            # Saldo: o proprio confere com as operacoes, e o da outra nao aparece.
+            deposito = dela["entra"] - dela["aloca"] + dela["devolve"] + dela["nota"]
+            na_prateleira = dela["aloca"] - dela["vende"]
+            status, vo = lado.api("GET", "/api/storage/products/v1/%d" % dela["produto"])
+            R.exige(status == 200 and _saldos_na_api(vo) == (deposito, na_prateleira, deposito + na_prateleira),
+                    "saldo de %s diferente do que ela movimentou" % quem, "HTTP %s: %s" % (status, _mensagem(vo)[:200]))
+            for recurso, chave in (("/api/storage/products/v1", "produto"), ("/api/storage/shelf/v1/allocation", "entrada"),
+                                   ("/api/storage/sales/v1", "venda")):
+                vistos = _ids(lado.token, recurso)
+                R.exige(dela[chave] in vistos and alheia[chave] not in vistos,
+                        "lista de %s de %s sem o proprio ou com o da outra" % (chave, quem))
+                R.exige(not so_dela or vistos == {dela[chave]}, "lista de %s de %s com itens a mais" % (chave, quem),
+                        "%s" % sorted(vistos))
+
+            # Venda: liquida da devolucao, e sozinha na pagina de uma busca que casaria com as das duas.
+            liquido, total = dela["vende"] - dela["devolve"], (dela["vende"] - dela["devolve"]) * dela["preco"]
+            status, pagina, quantas = _pagina_da_listagem(
+                lado, "page=1&pageSize=100&search=" + urllib.parse.quote("%s CT64" % EXECUCAO))
+            R.exige(status == 200 and [(v["id"], v["netQntd"], v["saleTotal"]) for v in pagina] == [(dela["venda"], liquido, total)]
+                    and quantas == "1", "busca de vendas de %s nao trouxe so a propria" % quem,
+                    "HTTP %s, total %s: %s" % (status, quantas, _mensagem(pagina)[:300]))
+
+            # Relatorio: o mes cresceu exatamente o que a propria empresa vendeu.
+            agora, antes = le_painel(dela), antes_do_caso[dela["sufixo"]]
+            cresceu = tuple(round(agora[c] - antes[c], 2) for c in ("revenue", "units", "salesCount"))
+            R.exige(cresceu == (total, liquido, 1), "dashboard de %s nao cresceu so com a venda dela" % quem,
+                    "faturamento, unidades e vendas: esperado %s, veio %s" % ((total, liquido, 1), cresceu))
+            R.exige(not so_dela or agora["revenue"] == total, "dashboard de %s com faturamento alheio" % quem,
+                    "%s" % agora["revenue"])
+            R.exige(alheia["nome"] not in _mensagem(agora), "dashboard de %s cita a outra" % quem)
+            status, corpo = _baixa(lado.token, planilha)
+            if R.exige(status == 200, "planilha recusada para %s" % quem, "HTTP %s: %r" % (status, corpo[:200])):
+                textos, linhas = _conteudo_do_excel(corpo)
+                R.exige(dela["nome"] in textos and alheia["nome"] not in textos,
+                        "planilha de %s sem a propria venda ou com a da outra" % quem)
+                R.exige(not so_dela or linhas == 2, "planilha de %s com vendas a mais" % quem, "%d linhas" % linhas)
+
+        # Por id, o que e da outra nao existe, nem para ler nem para mudar.
+        tabelas = ("ProductStockMovement", "Product", "Enter", "Sale", "Shelf", "Employee", "Invoice")
+        antes = {t: _retrato(t) for t in tabelas}
+        tentativas = 0
+        for dela, alheia in lados:
+            ids = {c: alheia[c] for c in ("produto", "prateleira", "colaborador", "entrada", "venda")}
+            tentativas += _exige_como_inexistente(dela["lado"], dela["quem"], ids, lambda i: _rotas_por_id(nome, i))
+        for tabela, retrato in antes.items():
+            R.exige(_retrato(tabela) == retrato, "as tentativas recusadas mudaram a tabela %s" % tabela,
+                    "antes %s, depois %s" % (retrato, _retrato(tabela)))
+        R.nota("empresas 1 e %d: entrada, alocacao, venda, devolucao e nota nas duas; %d tentativas por id recusadas"
+               % (empresa, tentativas))
     finally:
         _fecha_outra_empresa(ctx)
 
