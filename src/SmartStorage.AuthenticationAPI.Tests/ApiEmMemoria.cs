@@ -15,6 +15,9 @@ public class ApiEmMemoria : WebApplicationFactory<Program>
 {
     public IUserRepository Usuarios { get; } = Substitute.For<IUserRepository>();
 
+    // O falso responderia false, e todo login cairia na recusa de empresa inativa.
+    public ApiEmMemoria() => Usuarios.IsCompanyActive(Arg.Any<int>()).Returns(true);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // O appsettings.Shared.json só existe na pasta de saída, copiado pelo SmartStorage.Configurations;

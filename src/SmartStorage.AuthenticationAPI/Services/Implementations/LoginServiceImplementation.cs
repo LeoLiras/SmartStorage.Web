@@ -3,6 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 using SmartStorage.AuthenticationAPI.Contract;
 using SmartStorage.Shared.Auth;
 using SmartStorage.Shared.Enum;
+using SmartStorage.Shared.Validation;
 using SmartStorage.Shared.VO;
 using SmartStorage_Shared.Model;
 using System.Security.Claims;
@@ -41,6 +42,11 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             if (!_passwordHasher.Verify(userDto.Password, user.Password) || !user.UseActive)
                 return null;
 
+            // Só aqui, com a senha já conferida: quem lê o aviso provou ter a senha, então ele não
+            // revela usuários (D-51).
+            if (!_userAuthService.IsCompanyActive(user.UseComId))
+                throw new BusinessException("Empresa inativa.");
+
             return GenerateToken(user, DateTime.Now.AddHours(_configurations.SessionHours));
         }
 
@@ -72,7 +78,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 string.IsNullOrEmpty(token.RefreshToken) ||
                 user.RefreshToken != token.RefreshToken ||
                 user.RefreshTokenExpiryTime is not DateTime sessionEnd ||
-                sessionEnd <= DateTime.Now
+                sessionEnd <= DateTime.Now ||
+                !_userAuthService.IsCompanyActive(user.UseComId)
                 )
                 return null;
 

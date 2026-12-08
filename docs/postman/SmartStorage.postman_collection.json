@@ -138,7 +138,7 @@
                 "signin"
               ]
             },
-            "description": "Autentica com o usuário e a senha do ambiente e guarda o token de acesso e o refresh token nas variáveis accessToken e refreshToken da coleção. O token vale 60 minutos, e a sessão, 9 horas desde o login; no meio delas, use \"Renovar sessão\", e depois, rode de novo. Papel exigido: nenhum, a rota é anônima.",
+            "description": "Autentica com o usuário e a senha do ambiente e guarda o token de acesso e o refresh token nas variáveis accessToken e refreshToken da coleção. O token vale 60 minutos, e a sessão, 9 horas desde o login; no meio delas, use \"Renovar sessão\", e depois, rode de novo. Com usuário e senha certos, mas a empresa inativa, responde 400 \"Empresa inativa.\". Papel exigido: nenhum, a rota é anônima.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",

@@ -19,6 +19,11 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
             return _context.Companies.Where(c => c.ComId == companyId).Select(c => c.ComName).Single();
         }
 
+        public bool IsCompanyActive(int companyId)
+        {
+            return _context.Companies.Any(c => c.ComId == companyId && c.ComActive);
+        }
+
         public bool HasStockMovements(long userId)
         {
             return _context.ProductStockMovements.Any(m => m.PsmUseId == userId);

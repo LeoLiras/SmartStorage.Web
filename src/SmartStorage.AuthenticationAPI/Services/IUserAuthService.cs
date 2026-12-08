@@ -7,6 +7,7 @@ namespace SmartStorage.AuthenticationAPI.Services
     {
         User FindByUsername(string username);
         string FindCompanyName(int companyId);
+        bool IsCompanyActive(int companyId);
         User FindUserById(int userId);
         List<User> FindAllUsers();
         User Create(AccountCredentialsVO dto);

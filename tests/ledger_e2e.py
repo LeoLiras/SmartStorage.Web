@@ -2437,10 +2437,11 @@ _CNPJ_CT61 = "33344455000183"
 _CNPJ_CT62 = "44455566000183"
 _CNPJ_CT63 = "55566677000183"
 _CNPJ_CT64 = "66677788000183"
+_CNPJ_CT65 = "77788899000183"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-64 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-65 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -3150,6 +3151,49 @@ def ct64(ctx):
                     "antes %s, depois %s" % (retrato, _retrato(tabela)))
         R.nota("empresas 1 e %d: entrada, alocacao, venda, devolucao e nota nas duas; %d tentativas por id recusadas"
                % (empresa, tentativas))
+    finally:
+        _fecha_outra_empresa(ctx)
+
+
+@caso("CT-65", "Desativar a empresa derruba as sessoes dela na hora")
+def ct65(ctx):
+    username = _PREFIXO_USUARIO_EMPRESA + "CT65_" + EXECUCAO
+
+    def entra(senha=_SENHA_EMPRESA):
+        return http("POST", "/api/auth/v1/signin", {"userName": username, "password": senha})
+
+    def renova(sessao):
+        return http("POST", "/api/auth/v1/refresh",
+                    {"accessToken": sessao["accessToken"], "refreshToken": sessao["refreshToken"]})[0]
+
+    try:
+        empresa, _ = _abre_outra_empresa(ctx, "CT65", _CNPJ_CT65)
+        status, sessao = entra()
+        if status != 200:
+            raise Erro("usuario de teste nao entrou (HTTP %s): %s" % (status, _mensagem(sessao)))
+        token = sessao["accessToken"]
+        R.exige(_acessos(token) == (200, 200), "token da empresa ativa foi recusado",
+                "my-account e shelf: %s" % (_acessos(token),))
+
+        # Pelo banco: a rota que desativa a empresa ainda nao existe.
+        sql("UPDATE dbo.Company SET ComActive = 0 WHERE ComId = %d" % empresa)
+        R.exige(_acessos(token) == (401, 401), "token da empresa desativada ainda foi aceito",
+                "my-account e shelf: %s" % (_acessos(token),))
+        R.exige(renova(sessao) == 401, "refresh da empresa desativada nao respondeu 401")
+        status, corpo = entra()
+        R.exige(status == 400 and _mensagem(corpo) == "Empresa inativa.",
+                "login da empresa desativada nao avisou", "HTTP %s: %s" % (status, _mensagem(corpo)))
+        status, corpo = entra("senha-errada")
+        R.exige(status == 401 and "inativa" not in _mensagem(corpo),
+                "login com a senha errada revelou a empresa desativada", "HTTP %s: %s" % (status, _mensagem(corpo)))
+        R.exige(_acessos(ctx.token) == (200, 200), "a empresa padrao caiu junto com a desativada",
+                "my-account e shelf: %s" % (_acessos(ctx.token),))
+
+        sql("UPDATE dbo.Company SET ComActive = 1 WHERE ComId = %d" % empresa)
+        status, sessao = entra()
+        if R.exige(status == 200, "empresa reativada nao entrou (HTTP %s)" % status, _mensagem(sessao)):
+            R.exige(_acessos(sessao["accessToken"]) == (200, 200), "token da empresa reativada foi recusado")
+        R.nota("empresa %d: desativada e reativada, conferido na AuthenticationAPI e na API core" % empresa)
     finally:
         _fecha_outra_empresa(ctx)
 

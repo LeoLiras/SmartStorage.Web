@@ -9,12 +9,12 @@ namespace SmartStorage.Configurations.Config
         // O token que não traz carimbo (os emitidos antes da #33) também é recusado: depois do
         // deploy, todo mundo entra de novo uma vez.
         public static bool IsCurrent(string tokenStamp, UserSessionState session)
-            => session is { Active: true }
+            => session is { Active: true, CompanyActive: true }
                && Guid.TryParse(tokenStamp, out var stamp)
                && stamp == session.SessionStamp;
 
         // Banco a cada requisição, e não cache, porque a sessão precisa cair na hora em que o usuário
-        // é excluído, desativado ou tem o carimbo trocado (RF-46, D-29).
+        // é excluído, desativado ou tem o carimbo trocado, ou a empresa dele é desativada (RF-46, RF-37, D-29).
         public static async Task ValidateAsync(TokenValidatedContext context)
         {
             var username = context.Principal?.Identity?.Name;

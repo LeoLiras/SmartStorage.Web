@@ -10,6 +10,8 @@ namespace SmartStorage.AuthenticationAPI.Repositories
 
         string FindCompanyName(int companyId);
 
+        bool IsCompanyActive(int companyId);
+
         bool HasStockMovements(long userId);
     }
 }
