@@ -2,6 +2,7 @@
 using Microsoft.IdentityModel.Tokens;
 using SmartStorage.AuthenticationAPI.Contract;
 using SmartStorage.Shared.Auth;
+using SmartStorage.Shared.Enum;
 using SmartStorage.Shared.VO;
 using SmartStorage_Shared.Model;
 using System.Security.Claims;
@@ -97,6 +98,16 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return _userAuthService.RevokeToken(username);
         }
 
+        // Tipo sem papel definido falha em vez de cair num padrão: com um padrão, um tipo novo
+        // ganharia em silêncio o acesso de outro.
+        private static string RoleOf(TipoUsuario type) => type switch
+        {
+            TipoUsuario.Usuario => Role.Client,
+            TipoUsuario.Administrador => Role.Admin,
+            TipoUsuario.AdministradorGeral => Role.GeneralAdmin,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Tipo de usuário sem papel.")
+        };
+
         private TokenVO GenerateToken(User user, DateTime sessionEnd)
         {
             var createdDate = DateTime.Now;
@@ -115,7 +126,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                         user.Username),
 
                     new Claim(ClaimTypes.Role,
-                        user.UseType == 0 ? Role.Client : Role.Admin),
+                        RoleOf(user.UseType)),
 
                     new Claim(SessionClaims.SessionStamp,
                         user.UseSessionStamp.ToString()),

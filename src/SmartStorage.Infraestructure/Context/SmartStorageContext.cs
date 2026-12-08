@@ -178,9 +178,9 @@ public partial class SmartStorageContext : DbContext
             entity.Property(e => e.RefreshTokenExpiryTime).HasColumnName("UseRefreshTokenExpiryTime").HasColumnType("datetime2(6)").IsRequired(false);
 
             entity.Property(x => x.UseType).HasConversion<byte>().IsRequired();
-            // O AdministradorGeral (2) só entra aqui junto da recusa dele no cadastro e na
-            // edição de usuário: liberado antes, qualquer administrador criaria um.
-            entity.ToTable(t => t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1)"));
+            // O banco aceita o AdministradorGeral (2); quem impede um administrador de criar um
+            // é a recusa no cadastro e na edição de usuário.
+            entity.ToTable(t => t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1, 2)"));
 
             // O padrão no banco é o que deixa ativos os usuários que já existem quando a
             // coluna entra. O sentinela é true porque o EF omite do INSERT o valor igual ao

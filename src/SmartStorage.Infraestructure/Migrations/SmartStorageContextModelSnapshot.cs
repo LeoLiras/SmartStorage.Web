@@ -868,7 +868,7 @@ namespace SmartStorage_API.Migrations
 
                     b.ToTable("User", "dbo", t =>
                         {
-                            t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1)");
+                            t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1, 2)");
                         });
 
                     b.HasData(
