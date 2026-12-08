@@ -74,6 +74,10 @@ namespace SmartStorage.Blazor.Provider
 
         private byte[] ParseBase64WithoutPadding(string base64)
         {
+            // O JWT vem em base64url, que troca dois caracteres do base64; eles costumam aparecer quando
+            // há acento numa claim, como no nome da empresa.
+            base64 = base64.Replace('-', '+').Replace('_', '/');
+
             switch (base64.Length % 4)
             {
                 case 2: base64 += "=="; break;
