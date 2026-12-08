@@ -339,7 +339,7 @@
                 "create"
               ]
             },
-            "description": "Cria um usuário. type 0 é Usuário comum e 1 é Administrador. Senha fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\". No banco do seed, ele nasce com o id da variável newUserId. Papel exigido: Administrador.",
+            "description": "Cria um usuário. type 0 é Usuário comum e 1 é Administrador; o 2, administrador geral, responde 400 \"Tipo de usuário inválido.\". Senha fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\". No banco do seed, ele nasce com o id da variável newUserId. Papel exigido: Administrador.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"postman.exemplo\",\n  \"password\": \"Exemplo@123\",\n  \"fullname\": \"Usuário de Exemplo do Postman\",\n  \"type\": 0\n}",
@@ -375,7 +375,7 @@
                 "{{newUserId}}"
               ]
             },
-            "description": "Altera o nome completo e o papel do usuário do id na rota e responde com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Username, senha e refresh token não mudam por aqui, mesmo que venham no corpo. Aponta para o usuário criado pelo exemplo anterior, para não mudar os usuários do seed. Papel exigido: Administrador.",
+            "description": "Altera o nome completo e o papel do usuário do id na rota e responde com id, usuário, nome completo, papel e se está ativo, sem senha nem refresh token. Username, senha e refresh token não mudam por aqui, mesmo que venham no corpo. type 2, administrador geral, responde 400 \"Tipo de usuário inválido.\". Aponta para o usuário criado pelo exemplo anterior, para não mudar os usuários do seed. Papel exigido: Administrador.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullName\": \"Usuário de Exemplo Atualizado\",\n  \"type\": 0\n}",

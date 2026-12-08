@@ -43,8 +43,7 @@ public class CadastroDeUsuarioTests : IClassFixture<ApiEmMemoria>
         Type = TipoUsuario.Usuario
     };
 
-    [Fact]
-    public async Task Cadastro_repetido_responde_400_sem_gravar()
+    private HttpClient Administrador()
     {
         using var escopo = _api.Services.CreateScope();
         var token = escopo.ServiceProvider.GetRequiredService<ITokenGenerator>().GenerateAccessToken(
@@ -52,13 +51,33 @@ public class CadastroDeUsuarioTests : IClassFixture<ApiEmMemoria>
             new Claim(JwtRegisteredClaimNames.UniqueName, "admin"),
             new Claim(ClaimTypes.Role, Role.Admin)
         ]);
-        using var cliente = _api.CreateClient();
+        var cliente = _api.CreateClient();
         cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return cliente;
+    }
+
+    [Fact]
+    public async Task Cadastro_repetido_responde_400_sem_gravar()
+    {
+        using var cliente = Administrador();
 
         var resposta = await cliente.PostAsJsonAsync("/api/auth/v1/create", Conta("usuario"));
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         Assert.Equal(Repetido, await resposta.Content.ReadAsStringAsync());
+        _api.Usuarios.DidNotReceive().Create(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task Cadastro_de_administrador_geral_responde_400_sem_gravar()
+    {
+        using var cliente = Administrador();
+
+        var resposta = await cliente.PostAsJsonAsync("/api/auth/v1/create",
+            new { username = "novo", fullname = "Nome Completo", password = "Senha@1234", type = 2 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+        Assert.Equal("Tipo de usuário inválido.", await resposta.Content.ReadAsStringAsync());
         _api.Usuarios.DidNotReceive().Create(Arg.Any<User>());
     }
 

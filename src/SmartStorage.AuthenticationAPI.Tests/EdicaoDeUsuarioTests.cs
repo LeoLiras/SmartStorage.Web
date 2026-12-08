@@ -139,6 +139,19 @@ public class EdicaoDeUsuarioTests : IClassFixture<ApiEmMemoria>
     }
 
     [Fact]
+    public async Task Promover_a_administrador_geral_responde_400_sem_gravar()
+    {
+        using var cliente = Cliente("admin", Role.Admin);
+
+        var resposta = await cliente.PostAsJsonAsync("/api/auth/v1/update-credentials/3", new { fullName = "Maria Souza", type = 2 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+        Assert.Equal("Tipo de usuário inválido.", await resposta.Content.ReadAsStringAsync());
+        Assert.Equal(TipoUsuario.Usuario, _maria.UseType);
+        _api.Usuarios.DidNotReceive().Update(Arg.Any<User>());
+    }
+
+    [Fact]
     public async Task Nome_completo_vazio_responde_400_sem_gravar()
     {
         using var cliente = Cliente("admin", Role.Admin);

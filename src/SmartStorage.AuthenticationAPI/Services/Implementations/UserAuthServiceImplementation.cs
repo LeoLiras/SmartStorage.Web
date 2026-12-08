@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SmartStorage.AuthenticationAPI.Contract;
 using SmartStorage.AuthenticationAPI.Repositories;
+using SmartStorage.Shared.Enum;
 using SmartStorage.Shared.VO;
 using SmartStorage.Shared.Validation;
 using SmartStorage_Shared.Model;
@@ -43,6 +44,14 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         private const string SamePasswordMessage = "A nova senha precisa ser diferente da atual.";
 
+        // O administrador geral está acima das empresas: se o cadastro e a edição o aceitassem,
+        // o administrador de uma empresa criaria um ou se promoveria.
+        private static void EnsureCompanyUserType(TipoUsuario type)
+        {
+            if (type == TipoUsuario.AdministradorGeral)
+                throw new BusinessException("Tipo de usuário inválido.");
+        }
+
         private static void EnsurePasswordPolicy(string password)
         {
             var reason = PasswordPolicy.Validate(password);
@@ -63,6 +72,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
         public User Create(AccountCredentialsVO dto)
         {
             if (dto == null) throw new ArgumentNullException(nameof(dto));
+
+            EnsureCompanyUserType(dto.Type);
 
             EnsurePasswordPolicy(dto.Password);
 
@@ -94,6 +105,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
         public User UpdateUser(long userId, UserUpdateVO data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
+
+            EnsureCompanyUserType(data.Type);
 
             var user = _repository.FindById(userId);
 
