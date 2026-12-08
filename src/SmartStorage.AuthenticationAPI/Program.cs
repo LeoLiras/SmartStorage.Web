@@ -21,9 +21,11 @@ builder.Services.AddHealthChecks();
 builder.Services.AddApiVersioning();
 
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ICompanyRepository, CompanyRepository>();
 builder.Services.AddScoped<IPasswordHasher, Sha256PasswordHasher>();
 builder.Services.AddScoped<IUserAuthService, UserAuthServiceImplementation>();
 builder.Services.AddScoped<ILoginService, LoginServiceImplementation>();
+builder.Services.AddScoped<ICompanyService, CompanyServiceImplementation>();
 builder.Services.AddScoped<ITokenGenerator, TokenGenerator>();
 
 builder.Services.AddPolicyConfig("Blazor", ["https://localhost:4480"]);

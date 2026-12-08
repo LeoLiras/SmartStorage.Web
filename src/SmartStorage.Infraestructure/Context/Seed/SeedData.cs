@@ -90,7 +90,7 @@ internal static class SeedData
             new Employee { EmpId = 3, EmpComId = Company.DefaultCompanyId, EmpName = "Carla Menezes Souza", EmpCpf = "39053344705", EmpRg = "RJ3456789", EmpDateRegister = CadastroFuncionarios },
             new Employee { EmpId = 4, EmpComId = Company.DefaultCompanyId, EmpName = "Diego Ferreira Alves", EmpCpf = "16899535009", EmpRg = "MG4567890", EmpDateRegister = CadastroFuncionarios },
             new Employee { EmpId = 5, EmpComId = Company.DefaultCompanyId, EmpName = "Eduarda Nogueira Pinto", EmpCpf = "40442820850", EmpRg = "SP5678901", EmpDateRegister = CadastroFuncionarios },
-            new Employee { EmpId = 6, EmpComId = Company.DefaultCompanyId, EmpName = Employee.DefaultEmployeeName, EmpCpf = "12345678909", EmpRg = "NA0000000", EmpDateRegister = CadastroFuncionarios });
+            new Employee { EmpId = 6, EmpComId = Company.DefaultCompanyId, EmpName = Employee.DefaultEmployeeName, EmpCpf = Employee.DefaultEmployeeCpf, EmpRg = Employee.DefaultEmployeeRg, EmpDateRegister = CadastroFuncionarios });
     }
 
     /// <summary>

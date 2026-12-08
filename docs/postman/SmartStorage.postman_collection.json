@@ -106,6 +106,11 @@
       "type": "string"
     },
     {
+      "key": "newCompanyId",
+      "value": "2",
+      "type": "string"
+    },
+    {
       "key": "nfeXml",
       "value": "<nfeProc xmlns='http://www.portalfiscal.inf.br/nfe' versao='4.00'><NFe><infNFe Id='NFe35260912345678000195550010000000011000000015' versao='4.00'><ide><mod>55</mod><serie>1</serie><nNF>1</nNF><dhEmi>2026-09-17T09:00:00-03:00</dhEmi></ide><emit><CNPJ>12345678000195</CNPJ><xNome>Fornecedor de Exemplo Ltda</xNome></emit><det nItem='1'><prod><cProd>EX-1</cProd><cEAN>SEM GTIN</cEAN><xProd>Fita Isolante de Exemplo</xProd><uCom>UN</uCom><qCom>10</qCom><vUnCom>5.0000</vUnCom><vProd>50.00</vProd></prod></det></infNFe></NFe></nfeProc>",
       "type": "string"
@@ -1700,6 +1705,158 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Produto de Exemplo do Postman\",\n  \"descricao\": \"Aviso de exemplo da coleção do Postman.\",\n  \"qntd\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Empresas",
+      "description": "Cadastro das empresas, só para o administrador geral. Antes, troque o usuário e a senha do ambiente para admingeral e admingeral123 e rode \"Entrar\" de novo. Empresa não tem exclusão, só é desativada.",
+      "item": [
+        {
+          "name": "Listar empresas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1"
+              ]
+            },
+            "description": "Lista as empresas por nome, com CNPJ, data de cadastro e situação. Papel exigido: Administrador geral; os demais recebem 403."
+          },
+          "response": []
+        },
+        {
+          "name": "Cadastrar empresa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1"
+              ]
+            },
+            "description": "Cria a empresa, o colaborador padrão e o primeiro administrador dela, tudo ou nada. O CNPJ vai sem pontuação: inválido responde 400 \"CNPJ inválido.\", e repetido, 400 \"Já existe uma empresa com esse CNPJ.\". O nome vai até 120 caracteres. O usuário do administrador não pode repetir em nenhuma empresa, e a senha segue a regra de senha. No banco do seed, ela nasce com o id da variável newCompanyId. Papel exigido: Administrador geral; os demais recebem 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Empresa de Exemplo do Postman\",\n  \"cnpj\": \"11444777000161\",\n  \"admin\": {\n    \"username\": \"postman.empresa\",\n    \"fullName\": \"Administrador da Empresa de Exemplo\",\n    \"password\": \"Exemplo@123\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar empresa por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1/{{newCompanyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1",
+                "{{newCompanyId}}"
+              ]
+            },
+            "description": "Busca a empresa criada pelo exemplo. ID inexistente responde 400 \"Empresa não encontrada com o ID informado\". Papel exigido: Administrador geral; os demais recebem 403."
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar empresa",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1/{{newCompanyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1",
+                "{{newCompanyId}}"
+              ]
+            },
+            "description": "Altera o nome e o CNPJ, com as mesmas recusas do cadastro. A situação não muda por aqui. Papel exigido: Administrador geral; os demais recebem 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Empresa de Exemplo Atualizada\",\n  \"cnpj\": \"11444777000161\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ativar ou desativar empresa",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1/{{newCompanyId}}/active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1",
+                "{{newCompanyId}}",
+                "active"
+              ]
+            },
+            "description": "Deixa a empresa ativa ou inativa, conforme o campo active. Desativar derruba na hora as sessões dos usuários dela, que não entram até a reativação. Corpo sem active responde 400 \"Informe se a empresa fica ativa.\", e desativar a empresa do administrador geral, 400 \"A empresa do administrador geral não pode ser desativada.\". Papel exigido: Administrador geral; os demais recebem 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"

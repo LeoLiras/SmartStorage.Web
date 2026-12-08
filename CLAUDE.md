@@ -40,14 +40,14 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 65 casos, ~9 min
+python tests/ledger_e2e.py              # os 66 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
 
 Exige o stack de pé. Cria os próprios produtos (prefixo `ZZ Ensaio Automatizado` mais um identificador por execução, para ser reexecutável) e remove o que criou direto no banco — a aplicação não exclui produto —, varrendo também sobras de execuções anteriores. Os produtos do roteiro nascem com 0,01 L, para não esgotar a capacidade das prateleiras A1 e A2 durante a execução; as prateleiras com o mesmo prefixo saem depois dos produtos. `--caso` pode ser repetido (`--caso CT-31 --caso CT-32`), e cada execução apaga as sobras da anterior, então `--manter` só preserva os dados da última. Depois de cada operação confere quatro coisas: as linhas que o ledger gravou (local, tipo e quantidade com sinal), a invariante `saldo_depois == saldo_antes + SUM(PsmQntd)` por produto e por local, que o `PsmDate` esteja no relógio do servidor — por causa de uma regressão em que a venda gravava o horário local do navegador, três horas atrás das demais movimentações — e que o `PsmUseId` seja o usuário que fez login no roteiro. No fim procura saldo negativo, movimentação órfã e venda sem entrada. Devolve exit code não-zero em falha, mas **não está no CI**: o workflow roda só o build, os testes de `dotnet test` e a publicação das imagens, porque o roteiro exige o compose inteiro de pé.
 
-Entra pelo `SMARTSTORAGE_USER` e `SMARTSTORAGE_PASSWORD` (padrão `admin` / `admin123`), que **precisa ser administrador**: o roteiro cadastra prateleiras e colaboradores, e essas escritas exigem o papel. Os casos que conferem o 403 entram também como usuário comum, pelo `SMARTSTORAGE_COMMON_USER` e `SMARTSTORAGE_COMMON_PASSWORD` (padrão `usuario` / `usuario123`).
+Entra pelo `SMARTSTORAGE_USER` e `SMARTSTORAGE_PASSWORD` (padrão `admin` / `admin123`), que **precisa ser administrador**: o roteiro cadastra prateleiras e colaboradores, e essas escritas exigem o papel. Os casos que conferem o 403 entram também como usuário comum, pelo `SMARTSTORAGE_COMMON_USER` e `SMARTSTORAGE_COMMON_PASSWORD` (padrão `usuario` / `usuario123`), e os que cadastram ou desativam empresas, como administrador geral, pelo `SMARTSTORAGE_GENERAL_USER` e `SMARTSTORAGE_GENERAL_PASSWORD` (padrão `admingeral` / `admingeral123`).
 
 O roteiro bate na API, não no Blazor — bugs que vivem só no front, no que a tela monta e envia, passam por ele sem serem notados. Dois já aconteceram assim: `ProductId` zero vindo do estado global (os holders de `VariablesExtensions` eram inicializados com `new()`, o que anulava todo `is null`) e a data perdendo o `Kind` no `MudDatePicker`. Essa classe é coberta pelos testes de componente, não por aqui.
 
@@ -75,7 +75,7 @@ Cada projeto executável tem seu próprio `UserSecretsId`. Os `appsettings.json`
 
 ### O gateway é a única porta de entrada
 
-O Blazor não conhece o endereço de nenhum serviço — as cinco chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 48 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
+O Blazor não conhece o endereço de nenhum serviço — as cinco chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 53 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
 
 **Os dois arquivos precisam declarar as rotas na mesma ordem.** A configuração JSON do .NET faz merge de arrays por índice, então `appsettings.Docker.json` só sobrescreve corretamente se cada rota estiver na mesma posição e com todos os campos redeclarados. Ao adicionar um endpoint, edite os dois e acrescente a requisição na coleção do Postman (`docs/postman/SmartStorage.postman_collection.json`); rota alterada ou removida muda nos três no mesmo commit, inclusive quando só muda o corpo, a query ou o papel exigido.
 
@@ -166,7 +166,9 @@ Entidade nova com dado de empresa precisa do filtro e de um caso em `FiltroPorEm
 
 No Blazor, o `VariablesExtensions` vive enquanto a aba estiver aberta, e sair e entrar não recarrega a página. Por isso o `AuthService` chama o `Clear()` dele em toda entrada e saída, antes de avisar as telas: sem isso, quem entrava em seguida via os colaboradores da empresa anterior. Propriedade nova ali entra no `Clear()`, e o `TrocaDeUsuarioTests` falha se faltar.
 
-Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco; o CT-65 desativa uma.
+Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco; o CT-65 desativa uma, e o CT-66 cadastra outra pela API.
+
+O cadastro de empresas (`/api/companies/v1`, na AuthenticationAPI) é só do `AdministradorGeral`. O `POST` cria a empresa, o colaborador padrão e o primeiro administrador, **tudo ou nada**: `CompanyServiceImplementation` valida tudo antes, e o `CompanyRepository.CreateNewCompany` grava numa transação em duas etapas, porque o `SaveChanges` poria na empresa de quem cadastra os registros que fossem com o `ComId` ainda zerado. O CNPJ vai sem pontuação e é conferido pelo `CnpjPolicy`. Empresa não tem exclusão, e a do administrador geral não pode ser desativada. A lista não conta os usuários de cada empresa, porque isso furaria o filtro.
 
 ## Banco
 

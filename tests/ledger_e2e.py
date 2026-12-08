@@ -38,6 +38,9 @@ SENHA = os.environ.get("SMARTSTORAGE_PASSWORD", "admin123")
 # Usuario sem papel de administrador, para os casos que conferem o 403.
 USUARIO_COMUM = os.environ.get("SMARTSTORAGE_COMMON_USER", "usuario")
 SENHA_COMUM = os.environ.get("SMARTSTORAGE_COMMON_PASSWORD", "usuario123")
+# Administrador geral, para os casos que cadastram e desativam empresas.
+USUARIO_GERAL = os.environ.get("SMARTSTORAGE_GENERAL_USER", "admingeral")
+SENHA_GERAL = os.environ.get("SMARTSTORAGE_GENERAL_PASSWORD", "admingeral123")
 BANCO = "SmartStorageWeb.db"
 SERVICO_SQL = "sqlserver"
 
@@ -2438,10 +2441,11 @@ _CNPJ_CT62 = "44455566000183"
 _CNPJ_CT63 = "55566677000183"
 _CNPJ_CT64 = "66677788000183"
 _CNPJ_CT65 = "77788899000183"
+_CNPJ_CT66 = "88899911000143"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-65 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-66 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -3166,7 +3170,13 @@ def ct65(ctx):
         return http("POST", "/api/auth/v1/refresh",
                     {"accessToken": sessao["accessToken"], "refreshToken": sessao["refreshToken"]})[0]
 
+    def muda_situacao(ativa):
+        status, corpo = http("PATCH", "/api/companies/v1/%d/active" % empresa, {"active": ativa}, geral)
+        R.exige(status == 200 and corpo["active"] == ativa, "a situacao da empresa nao mudou",
+                "HTTP %s: %s" % (status, _mensagem(corpo)))
+
     try:
+        geral = entrar(USUARIO_GERAL, SENHA_GERAL)
         empresa, _ = _abre_outra_empresa(ctx, "CT65", _CNPJ_CT65)
         status, sessao = entra()
         if status != 200:
@@ -3175,8 +3185,7 @@ def ct65(ctx):
         R.exige(_acessos(token) == (200, 200), "token da empresa ativa foi recusado",
                 "my-account e shelf: %s" % (_acessos(token),))
 
-        # Pelo banco: a rota que desativa a empresa ainda nao existe.
-        sql("UPDATE dbo.Company SET ComActive = 0 WHERE ComId = %d" % empresa)
+        muda_situacao(False)
         R.exige(_acessos(token) == (401, 401), "token da empresa desativada ainda foi aceito",
                 "my-account e shelf: %s" % (_acessos(token),))
         R.exige(renova(sessao) == 401, "refresh da empresa desativada nao respondeu 401")
@@ -3189,12 +3198,74 @@ def ct65(ctx):
         R.exige(_acessos(ctx.token) == (200, 200), "a empresa padrao caiu junto com a desativada",
                 "my-account e shelf: %s" % (_acessos(ctx.token),))
 
-        sql("UPDATE dbo.Company SET ComActive = 1 WHERE ComId = %d" % empresa)
+        muda_situacao(True)
         status, sessao = entra()
         if R.exige(status == 200, "empresa reativada nao entrou (HTTP %s)" % status, _mensagem(sessao)):
             R.exige(_acessos(sessao["accessToken"]) == (200, 200), "token da empresa reativada foi recusado")
         R.nota("empresa %d: desativada e reativada, conferido na AuthenticationAPI e na API core" % empresa)
     finally:
+        _fecha_outra_empresa(ctx)
+
+
+@caso("CT-66", "O administrador geral cadastra a empresa com administrador e colaborador proprios")
+def ct66(ctx):
+    rota = "/api/companies/v1"
+    nome = "%s %s CT66" % (PREFIXO, EXECUCAO)
+    username = _PREFIXO_USUARIO_EMPRESA + "CT66_" + EXECUCAO
+    tabelas = ("Company", "[User]", "Employee")
+
+    def corpo_de(cnpj=_CNPJ_CT66, usuario=username, senha=_SENHA_EMPRESA):
+        return {"name": nome, "cnpj": cnpj, "admin": {"username": usuario, "fullName": nome, "password": senha}}
+
+    try:
+        _desfaz_empresas_de_teste(ctx.usuario)
+        geral = entrar(USUARIO_GERAL, SENHA_GERAL)
+
+        # Tudo ou nada: nenhuma recusa deixa empresa, usuario ou colaborador pela metade.
+        antes = {t: _retrato(t) for t in tabelas}
+        do_seed = sql("SELECT ComCnpj FROM dbo.Company WHERE ComId = 1")[0][0]
+        for motivo, corpo, mensagem in (
+                ("CNPJ invalido", corpo_de(cnpj="11444777000162"), "CNPJ inválido."),
+                ("CNPJ repetido", corpo_de(cnpj=do_seed), "Já existe uma empresa com esse CNPJ."),
+                ("usuario repetido", corpo_de(usuario=USUARIO), "Já existe um usuário com esse nome."),
+                ("senha fraca", corpo_de(senha="fraca"), "A senha precisa ter ao menos 8 caracteres")):
+            status, resposta = http("POST", rota, corpo, geral)
+            R.exige(status == 400 and mensagem in _mensagem(resposta), "cadastro com %s nao foi recusado" % motivo,
+                    "HTTP %s: %s" % (status, _mensagem(resposta)))
+        status, _ = ctx.api("POST", rota, corpo_de())
+        R.exige(status == 403, "administrador de empresa cadastrou empresa (HTTP %s)" % status)
+        for tabela, retrato in antes.items():
+            R.exige(_retrato(tabela) == retrato, "as recusas mudaram a tabela %s" % tabela)
+
+        status, empresa = http("POST", rota, corpo_de(), geral)
+        if not R.exige(status == 200 and isinstance(empresa, dict), "cadastro valido recusado",
+                       "HTTP %s: %s" % (status, _mensagem(empresa))):
+            return
+        usuarios = sql("SELECT UseUsername, UseType FROM dbo.[User] WHERE UseComId = %d" % empresa["id"])
+        R.exige([tuple(str(v) for v in u) for u in usuarios] == [(username, "1")],
+                "a empresa nao nasceu so com o administrador dela", str(usuarios))
+
+        # O administrador novo entra e so ve o que e da empresa dele.
+        token = entrar(username, _SENHA_EMPRESA)
+        _, colaboradores = http("GET", "/api/storage/employees/v1", token=token)
+        R.exige([c["name"] for c in colaboradores] == [COLABORADOR_PADRAO],
+                "a empresa nao nasceu so com o colaborador padrao", _mensagem(colaboradores))
+        R.exige(_ids(token, "/api/storage/products/v1") == set(), "empresa nova enxerga produtos")
+
+        status, editada = http("PUT", "%s/%d" % (rota, empresa["id"]),
+                               {"name": nome + " Renomeada", "cnpj": _CNPJ_CT66}, geral)
+        R.exige(status == 200 and editada["name"] == nome + " Renomeada", "edicao com o proprio CNPJ recusada",
+                "HTTP %s: %s" % (status, _mensagem(editada)))
+        R.exige({1, empresa["id"]} <= _ids(geral, rota), "a lista nao traz as duas empresas")
+
+        status, corpo = http("PATCH", rota + "/1/active", {"active": False}, geral)
+        R.exige(status == 400 and "não pode ser desativada" in _mensagem(corpo),
+                "a empresa do administrador geral foi desativada", "HTTP %s: %s" % (status, _mensagem(corpo)))
+        R.exige(_acessos(ctx.token) == (200, 200), "a empresa padrao perdeu o acesso")
+        R.nota("empresa %d cadastrada pelo gateway; 5 cadastros recusados sem gravar nada" % empresa["id"])
+    finally:
+        # Antes de tudo, para uma regressao na trava nao deixar o banco sem ninguem que entre.
+        sql("UPDATE dbo.Company SET ComActive = 1 WHERE ComId = 1")
         _fecha_outra_empresa(ctx)
 
 

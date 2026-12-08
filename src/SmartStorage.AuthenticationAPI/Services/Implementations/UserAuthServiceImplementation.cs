@@ -47,7 +47,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         private const string UserNotFoundMessage = "Usuário não encontrado com o ID informado";
 
-        private const string DuplicateUsernameMessage = "Já existe um usuário com esse nome.";
+        internal const string DuplicateUsernameMessage = "Já existe um usuário com esse nome.";
 
         private const string SamePasswordMessage = "A nova senha precisa ser diferente da atual.";
 

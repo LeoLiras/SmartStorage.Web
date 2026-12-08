@@ -9,11 +9,13 @@ using SmartStorage.AuthenticationAPI.Repositories;
 namespace SmartStorage.AuthenticationAPI.Tests;
 
 /// <summary>
-/// Sobe a AuthenticationAPI inteira em memória, com o repositório de usuários trocado por um falso.
+/// Sobe a AuthenticationAPI inteira em memória, com os repositórios trocados por falsos.
 /// </summary>
 public class ApiEmMemoria : WebApplicationFactory<Program>
 {
     public IUserRepository Usuarios { get; } = Substitute.For<IUserRepository>();
+
+    public ICompanyRepository Empresas { get; } = Substitute.For<ICompanyRepository>();
 
     // O falso responderia false, e todo login cairia na recusa de empresa inativa.
     public ApiEmMemoria() => Usuarios.IsCompanyActive(Arg.Any<int>()).Returns(true);
@@ -32,6 +34,7 @@ public class ApiEmMemoria : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddScoped(_ => Usuarios);
+            services.AddScoped(_ => Empresas);
 
             // Sem banco, a checagem da sessão recusaria todo token; ela tem os próprios testes no
             // SmartStorage.Configurations.Tests, e aqui os tokens montados à mão nem levam carimbo.

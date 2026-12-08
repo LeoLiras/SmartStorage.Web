@@ -9,6 +9,11 @@ public partial class Employee
 {
     public const string DefaultEmployeeName = "Admin";
 
+    // O colaborador padrão não é uma pessoa: CPF e RG só preenchem os campos obrigatórios.
+    public const string DefaultEmployeeCpf = "12345678909";
+
+    public const string DefaultEmployeeRg = "NA0000000";
+
     [Key]
     public int EmpId { get; set; }
 
