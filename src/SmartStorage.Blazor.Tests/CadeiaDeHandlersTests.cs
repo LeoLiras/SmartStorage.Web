@@ -31,7 +31,7 @@ public class CadeiaDeHandlersTests
             .Where(r => r.Cadeia.Contains("AuthHandler"))
             .ToList();
 
-        Assert.Equal(9, registros.Count);
+        Assert.Equal(10, registros.Count);
         Assert.All(registros, r => Assert.Equal(
             new[] { "AuthHandler", "SessionExpiredHandler", "RefreshHandler" }, r.Cadeia));
     }

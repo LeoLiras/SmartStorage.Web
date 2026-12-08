@@ -55,6 +55,8 @@ namespace SmartStorage.Blazor.Utils.Variables
 
         public string productsSalesPage { get; } = "products/sales";
 
+        public string companiesPage { get; } = "companies";
+
         #endregion
 
         #region Others

@@ -1,0 +1,140 @@
+@using SmartStorage.Shared.Validation
+@using SmartStorage.Shared.VO
+
+@inject ICompanyService companyService
+@inject NavigationManager nav
+@inject ShowDialog ShowDialog
+@inject VariablesExtensions app
+
+@if (loading)
+{
+    <Loading Message="Carregando empresa..." Shape="ELoadingShape.Form"></Loading>
+}
+else
+{
+    <MudForm @ref="form" Class="app-form-narrow mt-4">
+        <section class="app-panel">
+            <MudText Typo="Typo.subtitle1" Class="app-panel-title">Dados da empresa</MudText>
+            <MudGrid Spacing="3">
+                <MudItem xs="12" sm="7">
+                    <MudTextField @bind-Value="company.Name" T="string" Label="Nome da empresa" MaxLength="120" Required="true" RequiredError="O nome da empresa é obrigatório." Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="5">
+                    <MudTextField @bind-Value="cnpj" T="string" Label="CNPJ" MaxLength="18" HelperText="Com ou sem pontuação." Required="true" RequiredError="O CNPJ da empresa é obrigatório." Validation="@(new Func<string, string>(ValidateCnpj))" Variant="Variant.Outlined" />
+                </MudItem>
+            </MudGrid>
+        </section>
+
+        @if (CompanyId == 0)
+        {
+            <section class="app-panel mt-4">
+                <MudText Typo="Typo.subtitle1" Class="app-panel-title">Primeiro administrador</MudText>
+                <MudGrid Spacing="3">
+                    <MudItem xs="12" sm="7">
+                        <MudTextField @bind-Value="company.Admin.FullName" T="string" Label="Nome Completo" MaxLength="120" Required="true" RequiredError="Informe o nome completo do administrador." Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="5">
+                        <MudTextField @bind-Value="company.Admin.Username" T="string" Label="Login" MaxLength="50" Required="true" RequiredError="Informe o usuário do administrador." Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="company.Admin.Password" T="string" Label="Senha" HelperText="@PasswordPolicy.RuleMessage" InputType="InputType.Password" Required="true" RequiredError="A senha é obrigatória!" Validation="@(new Func<string, string>(ValidatePassword))" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="confirmPassword" T="string" Label="Confirmar Senha" HelperText="Repita a senha." InputType="InputType.Password" Validation="@(new Func<string, string>(PasswordMatch))" Variant="Variant.Outlined" />
+                    </MudItem>
+                </MudGrid>
+            </section>
+        }
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <MudButton Variant="Variant.Text" Href="@app.companiesPage">Voltar</MudButton>
+            <MudButton OnClick="Save" Disabled="saving" Variant="Variant.Filled" Color="Color.Primary">@(CompanyId == 0 ? "Cadastrar" : "Atualizar")</MudButton>
+        </div>
+    </MudForm>
+}
+
+@code {
+
+    #region Properties
+
+    [Parameter]
+    public int CompanyId { get; set; }
+
+    [Parameter]
+    public EventCallback<CompanyCreateVO> OnSave { get; set; }
+
+    private readonly CompanyCreateVO company = new() { Admin = new() };
+
+    private MudForm form;
+
+    private string cnpj;
+    private string confirmPassword;
+
+    private bool loading;
+    private bool saving;
+
+    #endregion
+
+    #region Events
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CompanyId == 0)
+            return;
+
+        try
+        {
+            loading = true;
+
+            var saved = await companyService.GetCompanyById(CompanyId);
+
+            company.Name = saved.Name;
+            cnpj = CnpjText.Format(saved.Cnpj);
+
+            loading = false;
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Erro ao buscar a empresa.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+
+            nav.NavigateTo(app.companiesPage);
+        }
+    }
+
+    #endregion
+
+    #region Methods
+
+    private async Task Save()
+    {
+        await form.Validate();
+
+        if (!form.IsValid || saving)
+            return;
+
+        saving = true;
+
+        try
+        {
+            company.Cnpj = CnpjText.Normalize(cnpj);
+
+            await OnSave.InvokeAsync(company);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    // Em branco, quem avisa é o Required do campo.
+    private string ValidateCnpj(string value)
+        => string.IsNullOrWhiteSpace(value) || CnpjPolicy.IsValid(CnpjText.Normalize(value)) ? null : "CNPJ inválido.";
+
+    private string ValidatePassword(string value)
+        => string.IsNullOrEmpty(value) ? null : PasswordPolicy.Validate(value);
+
+    private string PasswordMatch(string value)
+        => (company.Admin.Password ?? "") == (value ?? "") ? null : "As senhas não conferem";
+
+    #endregion
+}

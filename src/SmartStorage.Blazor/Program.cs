@@ -56,6 +56,10 @@ builder.Services.AddHttpClient<IInvoiceService, InvoiceService>(c =>
                 c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:SmartStorageAPI"])
             ).AddHttpMessageHandler<AuthHandler>().AddHttpMessageHandler<SessionExpiredHandler>().AddHttpMessageHandler<RefreshHandler>();
 
+builder.Services.AddHttpClient<ICompanyService, CompanyService>(c =>
+                c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:AuthAPI"])
+            ).AddHttpMessageHandler<AuthHandler>().AddHttpMessageHandler<SessionExpiredHandler>().AddHttpMessageHandler<RefreshHandler>();
+
 builder.Services.AddHttpClient<IAuthService, AuthService>(c =>
                 c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:AuthAPI"])
             ).AddHttpMessageHandler<AuthHandler>().AddHttpMessageHandler<SessionExpiredHandler>().AddHttpMessageHandler<RefreshHandler>();

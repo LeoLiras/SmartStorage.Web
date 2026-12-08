@@ -1,0 +1,34 @@
+@page "/companies/new"
+@attribute [Authorize(Roles = Role.GeneralAdmin)]
+
+@using SmartStorage.Shared.Auth
+@using SmartStorage.Shared.VO
+
+@inject ICompanyService companyService
+@inject ShowDialog ShowDialog
+@inject VariablesExtensions app
+
+<MudText Typo="Typo.h5" Class="app-page-title mt-2">Nova empresa</MudText>
+
+<CompanyForm OnSave="InsertCompany"></CompanyForm>
+
+@code {
+
+    #region Methods
+
+    private async Task InsertCompany(CompanyCreateVO company)
+    {
+        try
+        {
+            await companyService.CreateCompany(company);
+
+            await ShowDialog.ShowDialogAsync("Empresa cadastrada com sucesso.", "Sucesso", app.companiesPage, EDialogStates.Success);
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Falha ao cadastrar a empresa.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
+    }
+
+    #endregion
+}

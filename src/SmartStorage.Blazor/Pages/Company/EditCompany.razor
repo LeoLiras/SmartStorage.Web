@@ -1,0 +1,41 @@
+@page "/companies/edit/{companyId:int}"
+@attribute [Authorize(Roles = Role.GeneralAdmin)]
+
+@using SmartStorage.Shared.Auth
+@using SmartStorage.Shared.VO
+
+@inject ICompanyService companyService
+@inject ShowDialog ShowDialog
+@inject VariablesExtensions app
+
+<MudText Typo="Typo.h5" Class="app-page-title mt-2">Editar empresa</MudText>
+
+<CompanyForm CompanyId="companyId" OnSave="UpdateCompany"></CompanyForm>
+
+@code {
+
+    #region Properties
+
+    [Parameter]
+    public int companyId { get; set; }
+
+    #endregion
+
+    #region Methods
+
+    private async Task UpdateCompany(CompanyCreateVO company)
+    {
+        try
+        {
+            await companyService.UpdateCompany(companyId, new CompanyUpdateVO { Name = company.Name, Cnpj = company.Cnpj });
+
+            await ShowDialog.ShowDialogAsync("Empresa atualizada com sucesso.", "Sucesso", app.companiesPage, EDialogStates.Success);
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Falha ao atualizar a empresa.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
+    }
+
+    #endregion
+}

@@ -1,0 +1,132 @@
+@page "/companies"
+@attribute [Authorize(Roles = Role.GeneralAdmin)]
+
+@using SmartStorage.Shared.Auth
+@using SmartStorage.Shared.VO
+
+@inject ICompanyService companyService
+@inject ShowDialog ShowDialog
+@inject AuthenticationStateProvider authProvider
+
+<div class="app-toolbar mt-2">
+    <MudText Typo="Typo.h5" Class="app-page-title">Empresas</MudText>
+    <div class="app-toolbar-actions">
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Href="companies/new">Nova empresa</MudButton>
+    </div>
+</div>
+
+<MudTable T="CompanyVO" Items="companies" Loading="loading" Class="app-table mt-3" Elevation="0" Hover="true" RowsPerPage="@pageSize">
+    <HeaderContent>
+        <MudTh>Empresa</MudTh>
+        <MudTh>CNPJ</MudTh>
+        <MudTh>Situação</MudTh>
+        <MudTh>Cadastro</MudTh>
+        <MudTh><span class="app-visually-hidden">Ações</span></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Empresa">@context.Name</MudTd>
+        <MudTd DataLabel="CNPJ" Class="num">@CnpjText.Format(context.Cnpj)</MudTd>
+        <MudTd DataLabel="Situação">
+            @if (context.Active)
+            {
+                <span class="app-chip app-chip-success">Ativa</span>
+            }
+            else
+            {
+                <span class="app-chip app-chip-error">Inativa</span>
+            }
+        </MudTd>
+        <MudTd DataLabel="Cadastro" Class="num">@context.DateRegister.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Ações" Class="app-cell-actions">
+            <MudTooltip Text="Editar"><MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Secondary" aria-label="@($"Editar {context.Name}")" Href="@($"companies/edit/{context.Id}")"></MudIconButton></MudTooltip>
+            @if (!context.Active)
+            {
+                <MudTooltip Text="Reativar"><MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" aria-label="@($"Reativar {context.Name}")" OnClick="@(() => SetActive(context, true))"></MudIconButton></MudTooltip>
+            }
+            else if (context.Id != ownCompanyId)
+            {
+                @* A própria empresa a API não deixa desativar (RN-33). *@
+                <MudTooltip Text="Desativar"><MudIconButton Icon="@Icons.Material.Filled.Block" Color="Color.Warning" aria-label="@($"Desativar {context.Name}")" OnClick="@(() => SetActive(context, false))"></MudIconButton></MudTooltip>
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Class="app-muted">Não há empresas cadastradas.</MudText>
+    </NoRecordsContent>
+    <LoadingContent>
+        <Loading Message="Carregando empresas..."></Loading>
+    </LoadingContent>
+    <PagerContent>
+        @if (companies.Count > pageSize)
+        {
+            <MudTablePager HideRowsPerPage="true" />
+        }
+    </PagerContent>
+</MudTable>
+
+@code {
+
+    #region Properties
+
+    private const int pageSize = 10;
+
+    private List<CompanyVO> companies = new();
+
+    private int ownCompanyId;
+
+    private bool loading = true;
+
+    #endregion
+
+    #region Events
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await authProvider.GetAuthenticationStateAsync();
+
+        CompanyClaims.TryParseCompanyId(authState.User.FindFirst(CompanyClaims.CompanyId)?.Value, out ownCompanyId);
+
+        try
+        {
+            companies = await companyService.GetCompanies();
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Erro ao buscar as empresas.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    #endregion
+
+    #region Methods
+
+    private async Task SetActive(CompanyVO company, bool active)
+    {
+        // Sem o nome da empresa: o diálogo mostra o texto como HTML, e o nome é digitado pelo usuário.
+        var question = active
+            ? "Tem certeza que deseja reativar essa empresa?"
+            : "Tem certeza que deseja desativar essa empresa? Os usuários dela saem do sistema na hora e não conseguem entrar até ela ser reativada.";
+
+        if (!await ShowDialog.ShowDialogAsync(question, "Confirmação", state: EDialogStates.Warning, showCancel: true, showYes: true))
+            return;
+
+        try
+        {
+            companies[companies.IndexOf(company)] = await companyService.SetCompanyActive(company.Id, active);
+
+            StateHasChanged();
+
+            await ShowDialog.ShowDialogAsync(active ? "Empresa reativada com sucesso." : "Empresa desativada com sucesso.", "Sucesso", state: EDialogStates.Success);
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Falha ao {(active ? "reativar" : "desativar")} a empresa.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
+    }
+
+    #endregion
+}
