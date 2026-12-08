@@ -144,6 +144,21 @@ code {
     white-space: nowrap;
 }
 
+/* O nome da empresa vai até 120 caracteres: no topo ele é cortado, e o title mostra inteiro. */
+.app-user-company-name {
+    display: inline-block;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    color: #E7E9F5;
+    font-weight: 600;
+}
+
+.app-nav-company {
+    display: none;
+}
+
 .app-drawer {
     border-right: 1px solid #243056;
     overflow-x: hidden;
@@ -985,6 +1000,23 @@ code {
 @media (max-width: 599.98px) {
     .app-user {
         display: none;
+    }
+}
+
+/* Abaixo de 960px o menu fica recolhido, e o nome da empresa passa do topo para ele. */
+@media (max-width: 959.98px) {
+    .app-user-company {
+        display: none;
+    }
+
+    .app-nav-company {
+        display: block;
+        margin: 0 12px 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #243056;
+        color: #E7E9F5;
+        font-weight: 700;
+        overflow-wrap: anywhere;
     }
 }
 

@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @using System.Security.Claims
+@using SmartStorage.Shared.Auth
 @inject NavigationManager nav
 
 <MudThemeProvider Theme="@_theme" IsDarkMode="true" />
@@ -15,7 +16,10 @@
         <AuthorizeView>
             <Authorized>
                 <CartIndicator />
-                <span class="app-user">@context.User.FindFirst("unique_name")?.Value · @context.User.FindFirst(ClaimTypes.Role)?.Value</span>
+                @{
+                    var company = context.User.FindFirst(CompanyClaims.CompanyName)?.Value;
+                }
+                <span class="app-user"><span class="app-user-company"><span class="app-user-company-name" title="@company">@company</span> · </span>@context.User.FindFirst("unique_name")?.Value · @context.User.FindFirst(ClaimTypes.Role)?.Value</span>
             </Authorized>
         </AuthorizeView>
     </MudAppBar>

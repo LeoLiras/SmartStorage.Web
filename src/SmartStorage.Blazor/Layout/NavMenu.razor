@@ -5,6 +5,8 @@
 <MudNavMenu Class="app-nav">
     <AuthorizeView>
         <Authorized>
+            @* Só em tela estreita, onde o topo não tem espaço para o nome da empresa. *@
+            <div class="app-nav-company">@context.User.FindFirst(CompanyClaims.CompanyName)?.Value</div>
             <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
             <MudNavLink Href="products" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Storage">Produtos em estoque</MudNavLink>
             <MudNavLink Href="products/shelves" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Store">Produtos nas prateleiras</MudNavLink>
