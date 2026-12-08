@@ -54,7 +54,8 @@ internal static class SeedData
     /// admin. As senhas vao gravadas ja com o hash produzido pelo
     /// Sha256PasswordHasher da AuthenticationAPI, que e um SHA-256 puro em
     /// hexadecimal - sem salt, portanto deterministico, o que e justamente o que
-    /// permite fixar os valores aqui.
+    /// permite fixar os valores aqui. O administrador geral nao esta aqui: ele entra
+    /// pela migration SeedGeneralAdmin, para o id sair do banco.
     /// </summary>
     private static void SeedUsers(this ModelBuilder modelBuilder)
     {

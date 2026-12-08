@@ -198,7 +198,7 @@ A imagem do produto (#51) é conferida na API por `ProductImagePolicy` (`SmartSt
 
 O seed vive em `Context/Seed/SeedData.cs` via `HasData` no `OnModelCreating`, então viaja com as migrations e é aplicado pelo `migrator`. Todas as datas do seed são `static readonly` constantes: qualquer `DateTime.Now` em `HasData` faz o EF detectar mudança de modelo a cada `migrations add`. As imagens dos produtos são PNGs em base64 em `SeedImages.cs`, porque `Product.ProImage` é `varbinary(max)`.
 
-Logins do seed: `admin` / `admin123` (Administrador) e `usuario` / `usuario123` (Usuário comum, para exercitar o que é barrado fora do papel de admin). A senha é SHA-256 puro sem salt (`Sha256PasswordHasher`).
+Logins do seed: `admin` / `admin123` (Administrador), `usuario` / `usuario123` (Usuário comum, para exercitar o que é barrado fora do papel de admin) e `admingeral` / `admingeral123` (AdministradorGeral, da empresa padrão). O `admingeral` entra por um `InsertData` escrito à mão na migration `SeedGeneralAdmin`, fora do `HasData`, para o id sair do banco em vez de colidir com o de um usuário já cadastrado. Editar, trocar a senha, desativar e excluir um administrador geral respondem 400 "Usuário não encontrado com o ID informado", para o administrador da mesma empresa não assumir a conta dele. A senha é SHA-256 puro sem salt (`Sha256PasswordHasher`).
 
 ## Docker
 

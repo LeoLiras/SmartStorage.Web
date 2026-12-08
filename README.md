@@ -230,6 +230,7 @@ As imagens de todos os serviços estão publicadas em [hub.docker.com/u/lelep0](
 
 | Acesso | Usuário | Senha |
 |---|---|---|
+| **Administrador geral** | `admingeral` | `admingeral123` |
 | **Administrador** | `admin` | `admin123` |
 | **Usuário comum** | `usuario` | `usuario123` |
 

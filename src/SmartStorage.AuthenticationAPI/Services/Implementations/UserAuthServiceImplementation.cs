@@ -30,7 +30,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             var user = _repository.FindById(userId);
 
             if (user is null)
-                throw new BusinessException("Usuário não encontrado com o ID informado");
+                throw new BusinessException(UserNotFoundMessage);
 
             return user;
         }
@@ -39,6 +39,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
         {
             return _repository.FindAll();
         }
+
+        private const string UserNotFoundMessage = "Usuário não encontrado com o ID informado";
 
         private const string DuplicateUsernameMessage = "Já existe um usuário com esse nome.";
 
@@ -50,6 +52,18 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
         {
             if (type == TipoUsuario.AdministradorGeral)
                 throw new BusinessException("Tipo de usuário inválido.");
+        }
+
+        // O administrador geral é da empresa padrão, mas o administrador dela não o gerencia:
+        // trocando a senha dele, entraria como administrador geral.
+        private User FindCompanyUser(long userId)
+        {
+            var user = _repository.FindById(userId);
+
+            if (user is null || user.UseType == TipoUsuario.AdministradorGeral)
+                throw new BusinessException(UserNotFoundMessage);
+
+            return user;
         }
 
         private static void EnsurePasswordPolicy(string password)
@@ -108,10 +122,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             EnsureCompanyUserType(data.Type);
 
-            var user = _repository.FindById(userId);
-
-            if (user is null)
-                throw new BusinessException("Usuário não encontrado com o ID informado");
+            var user = FindCompanyUser(userId);
 
             user.FullName = data.FullName;
             user.UseType = data.Type;
@@ -126,10 +137,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             if (string.IsNullOrWhiteSpace(data.NewPassword))
                 throw new BusinessException("A nova senha é obrigatória.");
 
-            var user = _repository.FindById(userId);
-
-            if (user is null)
-                throw new BusinessException("Usuário não encontrado com o ID informado");
+            var user = FindCompanyUser(userId);
 
             // A própria senha só muda com a atual, pelo my-account (RF-03a).
             if (user.Username == requesterUsername)
@@ -152,10 +160,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             if (data.Active is not bool active)
                 throw new BusinessException("Informe se o usuário fica ativo.");
 
-            var user = _repository.FindById(userId);
-
-            if (user is null)
-                throw new BusinessException("Usuário não encontrado com o ID informado");
+            var user = FindCompanyUser(userId);
 
             if (!active && user.Username == requesterUsername)
                 throw new BusinessException("Você não pode desativar a própria conta.");
@@ -217,6 +222,10 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         public void DeleteUser(int userId)
         {
+            // Pelo tipo, e não pelo FindCompanyUser: excluir um id inexistente não é recusado.
+            if (_repository.FindById(userId)?.UseType == TipoUsuario.AdministradorGeral)
+                throw new BusinessException(UserNotFoundMessage);
+
             if (_repository.HasStockMovements(userId))
                 throw new BusinessException("Não é possível excluir o usuário pois há movimentações de estoque registradas por ele.");
 
