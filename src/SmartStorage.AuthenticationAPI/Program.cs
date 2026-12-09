@@ -27,6 +27,9 @@ builder.Services.AddScoped<IUserAuthService, UserAuthServiceImplementation>();
 builder.Services.AddScoped<ILoginService, LoginServiceImplementation>();
 builder.Services.AddScoped<ICompanyService, CompanyServiceImplementation>();
 builder.Services.AddScoped<ITokenGenerator, TokenGenerator>();
+builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
+builder.Services.AddScoped<IUserTokenService, UserTokenServiceImplementation>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddPolicyConfig("Blazor", ["https://localhost:4480"]);
 builder.Services.AddAuthConfiguration(builder.Configuration);
