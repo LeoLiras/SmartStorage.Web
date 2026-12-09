@@ -842,6 +842,19 @@ namespace SmartStorage_API.Migrations
                         .HasColumnType("int")
                         .HasColumnName("UseComId");
 
+                    b.Property<string>("UseEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .HasColumnName("UseEmail");
+
+                    b.Property<bool>("UseEmailConfirmed")
+                        .HasColumnType("bit")
+                        .HasColumnName("UseEmailConfirmed");
+
+                    b.Property<DateTime?>("UseEmailConfirmedAt")
+                        .HasColumnType("datetime2(6)")
+                        .HasColumnName("UseEmailConfirmedAt");
+
                     b.Property<Guid>("UseSessionStamp")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
@@ -866,6 +879,10 @@ namespace SmartStorage_API.Migrations
 
                     b.HasIndex(new[] { "UseComId" }, "IX_User_companyId");
 
+                    b.HasIndex(new[] { "UseEmail" }, "UQ_User_email")
+                        .IsUnique()
+                        .HasFilter("[UseEmail] IS NOT NULL");
+
                     b.ToTable("User", "dbo", t =>
                         {
                             t.HasCheckConstraint("CK_User_Tipo", "[UseType] IN (0, 1, 2)");
@@ -879,6 +896,9 @@ namespace SmartStorage_API.Migrations
                             Password = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
                             UseActive = true,
                             UseComId = 1,
+                            UseEmail = "admin@example.com",
+                            UseEmailConfirmed = true,
+                            UseEmailConfirmedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
                             UseSessionStamp = new Guid("5b0c6f0e-3a1d-4c8e-9f27-1d6e8a4b7c01"),
                             UseType = (byte)1,
                             Username = "admin"
@@ -890,9 +910,55 @@ namespace SmartStorage_API.Migrations
                             Password = "dfa7a2273567dcd1efffb9a46308e91c20fa13c44c3441bc69cd6a7869b3f7fd",
                             UseActive = true,
                             UseComId = 1,
+                            UseEmail = "usuario@example.com",
+                            UseEmailConfirmed = true,
+                            UseEmailConfirmedAt = new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Utc),
                             UseSessionStamp = new Guid("9e4a2d7b-6c3f-4b15-8a90-2f7c1e5d3b02"),
                             UseType = (byte)0,
                             Username = "usuario"
+                        });
+                });
+
+            modelBuilder.Entity("SmartStorage_Shared.Model.UserToken", b =>
+                {
+                    b.Property<long>("UtkId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("UtkId"));
+
+                    b.Property<DateTime>("UtkCreatedAt")
+                        .HasColumnType("datetime2(6)");
+
+                    b.Property<DateTime>("UtkExpiresAt")
+                        .HasColumnType("datetime2(6)");
+
+                    b.Property<string>("UtkHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<byte>("UtkType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("UtkUseId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UtkUsedAt")
+                        .HasColumnType("datetime2(6)");
+
+                    b.HasKey("UtkId");
+
+                    b.HasIndex(new[] { "UtkUseId" }, "IX_UserToken_userId");
+
+                    b.HasIndex(new[] { "UtkHash" }, "UQ_UserToken_hash")
+                        .IsUnique();
+
+                    b.ToTable("UserToken", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserToken_Tipo", "[UtkType] IN (0, 1)");
                         });
                 });
 
@@ -1026,6 +1092,15 @@ namespace SmartStorage_API.Migrations
                         .WithMany()
                         .HasForeignKey("UseComId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartStorage_Shared.Model.UserToken", b =>
+                {
+                    b.HasOne("SmartStorage_Shared.Model.User", null)
+                        .WithMany()
+                        .HasForeignKey("UtkUseId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

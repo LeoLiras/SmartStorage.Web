@@ -90,4 +90,13 @@ public class FiltroPorEmpresaTests
 
         Assert.DoesNotContain("WHERE", contexto.Companies.ToQueryString());
     }
+
+    // O link de e-mail é usado sem login: com o filtro, a busca pelo hash não acharia nada.
+    [Fact]
+    public void Os_links_de_email_nao_sao_filtrados()
+    {
+        using var contexto = Contexto(7);
+
+        Assert.DoesNotContain("WHERE", contexto.UserTokens.ToQueryString());
+    }
 }

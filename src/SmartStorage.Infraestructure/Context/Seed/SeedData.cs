@@ -21,6 +21,7 @@ internal static class SeedData
     private static readonly DateTime CadastroPrateleiras = new(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime CadastroProdutos = new(2026, 2, 20, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime DataEntrada = new(2026, 3, 10, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime ConfirmacaoEmails = new(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
 
     // Fixos pelo mesmo motivo das datas. Conhecer o carimbo não permite forjar sessão:
     // o token continua precisando da assinatura.
@@ -55,7 +56,8 @@ internal static class SeedData
     /// Sha256PasswordHasher da AuthenticationAPI, que e um SHA-256 puro em
     /// hexadecimal - sem salt, portanto deterministico, o que e justamente o que
     /// permite fixar os valores aqui. O administrador geral nao esta aqui: ele entra
-    /// pela migration SeedGeneralAdmin, para o id sair do banco.
+    /// pela migration SeedGeneralAdmin, para o id sair do banco, e o e-mail dele pela
+    /// AddUserEmail. Os e-mails ja vem confirmados, para o roteiro entrar com eles.
     /// </summary>
     private static void SeedUsers(this ModelBuilder modelBuilder)
     {
@@ -68,7 +70,10 @@ internal static class SeedData
                 Password = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
                 UseComId = Company.DefaultCompanyId,
                 UseType = TipoUsuario.Administrador,
-                UseSessionStamp = CarimboAdmin
+                UseSessionStamp = CarimboAdmin,
+                UseEmail = "admin@example.com",
+                UseEmailConfirmed = true,
+                UseEmailConfirmedAt = ConfirmacaoEmails
             },
             new User
             {
@@ -78,7 +83,10 @@ internal static class SeedData
                 Password = "dfa7a2273567dcd1efffb9a46308e91c20fa13c44c3441bc69cd6a7869b3f7fd",
                 UseComId = Company.DefaultCompanyId,
                 UseType = TipoUsuario.Usuario,
-                UseSessionStamp = CarimboUsuario
+                UseSessionStamp = CarimboUsuario,
+                UseEmail = "usuario@example.com",
+                UseEmailConfirmed = true,
+                UseEmailConfirmedAt = ConfirmacaoEmails
             });
     }
 

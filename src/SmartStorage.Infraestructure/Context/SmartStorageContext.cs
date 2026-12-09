@@ -49,6 +49,8 @@ public partial class SmartStorageContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<UserToken> UserTokens { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Company>(entity =>
@@ -190,6 +192,32 @@ public partial class SmartStorageContext : DbContext
             // NEWID() é avaliado por linha, então cada usuário existente ganha o seu carimbo,
             // e um cadastro novo sem carimbo recebe um do banco.
             entity.Property(e => e.UseSessionStamp).HasDefaultValueSql("NEWID()");
+
+            // Único no sistema todo, como o username, e não por empresa. Filtrado porque os
+            // usuários de antes da #29 ficam sem e-mail, e o índice único aceitaria um só nulo.
+            entity.HasIndex(e => e.UseEmail, "UQ_User_email").IsUnique().HasFilter("[UseEmail] IS NOT NULL");
+
+            entity.Property(e => e.UseEmailConfirmedAt).HasColumnType("datetime2(6)");
+        });
+
+        modelBuilder.Entity<UserToken>(entity =>
+        {
+            // A busca do link é pelo hash, e o único garante que um hash leva a um usuário só.
+            entity.HasIndex(e => e.UtkHash, "UQ_UserToken_hash").IsUnique();
+
+            entity.HasIndex(e => e.UtkUseId, "IX_UserToken_userId");
+
+            entity.Property(e => e.UtkHash).IsFixedLength().IsUnicode(false);
+
+            entity.Property(e => e.UtkType).HasConversion<byte>();
+            entity.ToTable(t => t.HasCheckConstraint("CK_UserToken_Tipo", "[UtkType] IN (0, 1)"));
+
+            entity.Property(e => e.UtkCreatedAt).HasColumnType("datetime2(6)");
+            entity.Property(e => e.UtkExpiresAt).HasColumnType("datetime2(6)");
+            entity.Property(e => e.UtkUsedAt).HasColumnType("datetime2(6)");
+
+            // O link não é histórico: sai junto com o usuário, para não impedir a exclusão.
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UtkUseId).OnDelete(DeleteBehavior.Cascade);
         });
 
         ApplyCompanyFilters(modelBuilder);
@@ -202,7 +230,9 @@ public partial class SmartStorageContext : DbContext
     // Cada empresa só enxerga os próprios dados (RF-36). As entidades sem ComId pertencem à
     // empresa do produto. Só a busca de usuário pelo username, que é único no sistema todo e
     // roda antes de haver empresa na requisição (login, refresh e checagem da sessão), usa
-    // IgnoreQueryFilters().
+    // IgnoreQueryFilters(). O UserToken fica sem filtro: o link é usado sem login, portanto sem
+    // empresa, e quem o acha precisa do token de 32 bytes aleatórios; o que chega por empresa
+    // passa antes pelo User, que é filtrado.
     private void ApplyCompanyFilters(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>().HasQueryFilter(u => u.UseComId == CompanyId);

@@ -43,4 +43,15 @@ public class User : BaseEntity
     // todo token emitido antes, mesmo dentro do prazo.
     [Column("UseSessionStamp")]
     public Guid UseSessionStamp { get; set; }
+
+    // Opcional só por causa dos usuários de antes da #29, que continuam entrando sem e-mail.
+    [Column("UseEmail")]
+    [StringLength(254)]
+    public string UseEmail { get; set; }
+
+    [Column("UseEmailConfirmed")]
+    public bool UseEmailConfirmed { get; set; }
+
+    [Column("UseEmailConfirmedAt")]
+    public DateTime? UseEmailConfirmedAt { get; set; }
 }
