@@ -164,7 +164,8 @@ nenhuma mudança pode quebrar.
 - `src/`: um projeto por serviço e a `SmartStorageWeb.sln`; todo `context` de
   build do compose é `./src`
 - API core: `Controllers/`, `Business/`, `Data/Converter/`, `Hypermedia/`,
-  `Repository/` (só o ledger) e `RabbitMQSender/`
+  `Repository/` (só o ledger); o publicador do RabbitMQ fica no
+  `SmartStorage.MessageBus`, comum aos serviços que publicam
 - Modelos, VOs e enums compartilhados: `SmartStorage.Shared/Model`,
   `SmartStorage.Shared/VO` e `SmartStorage.Shared/Enum`
 - Blazor: telas em `Pages/<Domínio>/`, serviços em `Services/` com interfaces
