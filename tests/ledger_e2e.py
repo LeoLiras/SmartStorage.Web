@@ -2442,10 +2442,11 @@ _CNPJ_CT63 = "55566677000183"
 _CNPJ_CT64 = "66677788000183"
 _CNPJ_CT65 = "77788899000183"
 _CNPJ_CT66 = "88899911000143"
+_CNPJ_CT67 = "99911122000105"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-66 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-67 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -3266,6 +3267,71 @@ def ct66(ctx):
     finally:
         # Antes de tudo, para uma regressao na trava nao deixar o banco sem ninguem que entre.
         sql("UPDATE dbo.Company SET ComActive = 1 WHERE ComId = 1")
+        _fecha_outra_empresa(ctx)
+
+
+def _rotas_de_usuario(nome, alheio):
+    usuario = "/api/auth/v1/%(usuario)d" % alheio
+    return [
+        ("abrir usuario", "GET", usuario, None),
+        ("editar usuario", "POST", "/api/auth/v1/update-credentials/%(usuario)d" % alheio,
+         {"fullName": nome + " Alheio", "type": 1}),
+        ("trocar a senha do usuario", "PUT", usuario + "/password", {"newPassword": "Alheia@123"}),
+        ("desativar usuario", "PATCH", usuario + "/active", {"active": False}),
+    ]
+
+
+@caso("CT-67", "Administrador nao lista, edita, desativa nem exclui usuario de outra empresa")
+def ct67(ctx):
+    nome = "%s %s CT67" % (PREFIXO, EXECUCAO)
+    try:
+        empresa, outra = _abre_outra_empresa(ctx, "CT67", _CNPJ_CT67)
+
+        # Alvos descartaveis, um em cada empresa: se a separacao regredir, e um deles que o
+        # administrador da outra edita, desativa ou apaga.
+        alvos = {}
+        for lado, sufixo in ((ctx, "A"), (outra, "B")):
+            username = "%sCT67%s_%s" % (_PREFIXO_USUARIO_EMPRESA, sufixo, EXECUCAO)
+            status, corpo = lado.api("POST", "/api/auth/v1/create", {
+                "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 0})
+            if status != 200:
+                raise Erro("usuario de teste %s nao cadastrado (HTTP %s): %s" % (sufixo, status, _mensagem(corpo)))
+            alvos[sufixo] = id_do_usuario(username)
+        if _empresa_gravada("[User]", "UseComId", "id", alvos["B"]) != empresa:
+            raise Erro("pre-condicao falhou: o usuario cadastrado pela outra empresa nao ficou nela")
+
+        # O caminho feliz: cada administrador lista e edita o usuario da propria empresa.
+        for lado, sufixo in ((ctx, "A"), (outra, "B")):
+            R.exige(alvos[sufixo] in _ids(lado.token, "/api/auth/v1"),
+                    "o administrador nao ve o usuario %s da propria empresa" % sufixo)
+            status, corpo = lado.api("POST", "/api/auth/v1/update-credentials/%d" % alvos[sufixo],
+                                     {"fullName": nome + " " + sufixo, "type": 0})
+            R.exige(status == 200, "o administrador nao edita o usuario %s da propria empresa" % sufixo,
+                    "HTTP %s: %s" % (status, _mensagem(corpo)))
+
+        antes = _retrato("[User]")
+        tentativas = 0
+        for lado, quem, alheio in ((ctx, "a empresa padrao", alvos["B"]), (outra, "a outra empresa", alvos["A"])):
+            R.exige(alheio not in _ids(lado.token, "/api/auth/v1"),
+                    "%s ve o usuario %d da outra na lista" % (quem, alheio))
+            tentativas += _exige_como_inexistente(lado, quem, {"usuario": alheio},
+                                                  lambda i: _rotas_de_usuario(nome, i))
+
+            # Excluir um id que nao existe nao e recusado: o da outra empresa responde igual e fica no banco.
+            status, resposta = lado.api("DELETE", "/api/auth/v1/%d" % alheio)
+            status_nada, resposta_nada = lado.api("DELETE", "/api/auth/v1/%d" % _ID_INEXISTENTE)
+            R.exige((status, _mensagem(resposta)) == (status_nada, _mensagem(resposta_nada)),
+                    "%s distingue o usuario da outra de um inexistente ao excluir" % quem,
+                    "HTTP %s: %s | HTTP %s: %s" % (status, _mensagem(resposta)[:200],
+                                                   status_nada, _mensagem(resposta_nada)[:200]))
+            R.exige(_empresa_gravada("[User]", "UseComId", "id", alheio) is not None,
+                    "%s excluiu o usuario %d da outra" % (quem, alheio))
+            tentativas += 1
+        R.exige(_retrato("[User]") == antes, "as tentativas sobre usuarios da outra empresa mudaram a tabela [User]",
+                "antes %s, depois %s" % (antes, _retrato("[User]")))
+        R.nota("empresas 1 e %d: usuarios %d e %d; %d tentativas por id tratadas como inexistentes"
+               % (empresa, alvos["A"], alvos["B"], tentativas))
+    finally:
         _fecha_outra_empresa(ctx)
 
 

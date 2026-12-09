@@ -40,7 +40,7 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 66 casos, ~9 min
+python tests/ledger_e2e.py              # os 67 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -166,7 +166,7 @@ Entidade nova com dado de empresa precisa do filtro e de um caso em `FiltroPorEm
 
 No Blazor, o `VariablesExtensions` vive enquanto a aba estiver aberta, e sair e entrar não recarrega a página. Por isso o `AuthService` chama o `Clear()` dele em toda entrada e saída, antes de avisar as telas: sem isso, quem entrava em seguida via os colaboradores da empresa anterior. Propriedade nova ali entra no `Clear()`, e o `TrocaDeUsuarioTests` falha se faltar.
 
-Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco; o CT-65 desativa uma, e o CT-66 cadastra outra pela API.
+Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco; o CT-65 desativa uma, o CT-66 cadastra outra pela API, e o CT-67 confere que o administrador não lista, edita, desativa nem exclui usuário da outra.
 
 O cadastro de empresas (`/api/companies/v1`, na AuthenticationAPI) é só do `AdministradorGeral`. O `POST` cria a empresa, o colaborador padrão e o primeiro administrador, **tudo ou nada**: `CompanyServiceImplementation` valida tudo antes, e o `CompanyRepository.CreateNewCompany` grava numa transação em duas etapas, porque o `SaveChanges` poria na empresa de quem cadastra os registros que fossem com o `ComId` ainda zerado. O CNPJ vai sem pontuação e é conferido pelo `CnpjPolicy`. Empresa não tem exclusão, e a do administrador geral não pode ser desativada. A lista não conta os usuários de cada empresa, porque isso furaria o filtro. No Blazor, as telas `/companies`, `/companies/new` e `/companies/edit/{id}` e o menu Empresas são só do administrador geral; o `CompanyForm` aceita o CNPJ com pontuação e o envia sem ela (`CnpjText`).
 
