@@ -18,13 +18,14 @@ public class AgregacoesDoDashboardTests
             Enters = prateleiras.Select(q => new Enter { EntProId = id, EntQntd = q }).ToList(),
         };
 
-    private static Sale Venda(Product produto, DateTime data, int quantidade, int devolvida = 0, decimal preco = 10m)
+    private static Sale Venda(Product produto, DateTime data, int quantidade, int devolvida = 0, decimal preco = 10m, decimal? custo = null)
         => new()
         {
             SalDateSale = data,
             SalQntd = quantidade,
             SalReturnedQntd = devolvida,
             SalPrice = preco,
+            SalCusto = custo,
             Enter = new Enter { EntProId = produto.ProId, Product = produto },
         };
 
@@ -79,7 +80,42 @@ public class AgregacoesDoDashboardTests
         Assert.Equal(0m, dashboard.AverageTicket);
         Assert.Null(dashboard.RevenueChange);
         Assert.Null(dashboard.AverageOccupancy);
+        Assert.Null(dashboard.GrossMargin);
+        Assert.Equal(0, dashboard.SalesWithoutCost);
         Assert.Equal(30, dashboard.DailySales.Count);
+    }
+
+    [Fact]
+    public void Margem_soma_so_as_vendas_com_custo_liquidas_de_devolucao_e_conta_as_sem_custo()
+    {
+        var vendas = new[]
+        {
+            Venda(Martelo, new DateTime(2026, 11, 2), 3, preco: 10m, custo: 4m),
+            Venda(Martelo, new DateTime(2026, 11, 3), 5, devolvida: 2, preco: 20m, custo: 12.5m),
+            Venda(Trena, new DateTime(2026, 11, 4), 2, preco: 15m),
+            Venda(Luva, new DateTime(2026, 11, 5), 1, preco: 9m),
+            Venda(Trena, new DateTime(2026, 11, 6), 4, devolvida: 4, preco: 15m),
+            Venda(Martelo, new DateTime(2026, 11, 7), 2, devolvida: 2, preco: 10m, custo: 4m),
+            Venda(Martelo, new DateTime(2026, 10, 30), 7, preco: 10m, custo: 1m),
+        };
+
+        var dashboard = DashboardRepository.Build(2026, 11, Hoje, vendas, Array.Empty<Product>(), Array.Empty<Shelf>());
+
+        // (10 - 4) x 3 + (20 - 12,5) x (5 - 2); as sem custo e a de outubro ficam fora, e as
+        // totalmente devolvidas não contam nem na margem nem entre as que ficaram de fora.
+        Assert.Equal(40.5m, dashboard.GrossMargin);
+        Assert.Equal(2, dashboard.SalesWithoutCost);
+    }
+
+    [Fact]
+    public void Margem_negativa_aparece_e_mes_so_com_vendas_sem_custo_nao_tem_margem()
+    {
+        var abaixoDoCusto = new[] { Venda(Martelo, new DateTime(2026, 11, 2), 2, preco: 10m, custo: 12m) };
+        var semCusto = new[] { Venda(Trena, new DateTime(2026, 11, 2), 2), Venda(Luva, new DateTime(2026, 11, 3), 1) };
+
+        Assert.Equal(-4m, DashboardRepository.GrossMargin(abaixoDoCusto));
+        Assert.Null(DashboardRepository.GrossMargin(semCusto));
+        Assert.Equal(2, DashboardRepository.SalesWithoutCost(semCusto));
     }
 
     [Fact]

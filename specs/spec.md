@@ -224,7 +224,7 @@ movimentação com autor e instante.
   média) e gráficos de vendas por dia, produtos mais vendidos em unidades,
   vendidas e devolvidas por mês, ocupação das prateleiras, dias de cobertura e
   capital parado, todos líquidos de devolução
-- RF-52 [planejado #50]: a venda guarda o custo do produto no momento, e o
+- RF-52 [feito]: a venda guarda o custo do produto no momento, e o
   dashboard mostra a margem bruta do mês sobre as vendas com custo, dizendo
   quantas ficaram de fora
 - RF-31 [planejado #5]: o PDF inclui um resumo das vendas escrito pela IA

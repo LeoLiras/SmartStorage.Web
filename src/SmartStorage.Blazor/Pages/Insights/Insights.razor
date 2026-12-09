@@ -71,6 +71,11 @@ else
             <span class="app-kpi-note">por venda no mês</span>
         </div>
         <div class="app-kpi">
+            <span class="app-kpi-label">Margem bruta</span>
+            <span class="app-kpi-value @(dashboard.GrossMargin < 0 ? "app-kpi-down" : "")">@(dashboard.GrossMargin is decimal margin ? margin.ToString("C", PtBr) : "—")</span>
+            <span class="app-kpi-note">@WithoutCostSalesNote</span>
+        </div>
+        <div class="app-kpi">
             <span class="app-kpi-label">Valor do estoque</span>
             <span class="app-kpi-value">@dashboard.StockValue.ToString("C", PtBr)</span>
             <span class="app-kpi-note">@WithoutCostNote</span>
@@ -309,6 +314,14 @@ else
         0 => "Todos os produtos com saldo têm custo",
         1 => "1 produto com saldo sem custo fica fora",
         var count => $"{count} produtos com saldo sem custo ficam fora",
+    };
+
+    private string WithoutCostSalesNote => dashboard.SalesWithoutCost switch
+    {
+        _ when dashboard.SalesCount == 0 => "Sem vendas no mês",
+        0 => "Todas as vendas do mês têm custo",
+        1 => "1 venda sem custo fica fora",
+        var count => $"{count} vendas sem custo ficam fora",
     };
 
     private decimal ReturnRate

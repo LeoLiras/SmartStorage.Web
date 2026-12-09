@@ -54,6 +54,7 @@ namespace SmartStorage.ReportsAPI.Repository
                     SalQntd = s.SalQntd,
                     SalReturnedQntd = s.SalReturnedQntd,
                     SalPrice = s.SalPrice,
+                    SalCusto = s.SalCusto,
                     Enter = new Enter
                     {
                         EntProId = s.Enter.EntProId,
@@ -116,6 +117,8 @@ namespace SmartStorage.ReportsAPI.Repository
                 Units = monthSales.Sum(Net),
                 SalesCount = salesCount,
                 AverageTicket = salesCount > 0 ? revenue / salesCount : 0,
+                GrossMargin = GrossMargin(monthSales),
+                SalesWithoutCost = SalesWithoutCost(monthSales),
                 StockValue = IdleCapital(productList, int.MaxValue).Sum(p => p.Value),
                 ProductsWithoutCost = ProductsWithoutCost(productList),
                 ProductsBelowMinimum = ProductsBelowMinimum(productList),
@@ -141,6 +144,26 @@ namespace SmartStorage.ReportsAPI.Repository
         /// somado entre as vendas.
         /// </summary>
         public static decimal Revenue(IEnumerable<Sale> sales) => sales.Sum(s => s.SalPrice * Net(s));
+
+        /// <summary>
+        /// Margem bruta líquida de devolução: preço menos custo gravados na venda, vezes a
+        /// quantidade líquida, só das vendas com custo. O custo médio de hoje reescreveria a
+        /// margem das vendas antigas, então a venda sem custo fica fora em vez de ganhar um (RN-41).
+        /// Nulo quando nenhuma venda do mês tem custo: zero diria que não houve margem.
+        /// </summary>
+        public static decimal? GrossMargin(IEnumerable<Sale> monthSales)
+        {
+            var withCost = monthSales.Where(s => s.SalCusto is not null && Net(s) > 0).ToList();
+
+            return withCost.Count > 0 ? withCost.Sum(s => (s.SalPrice - s.SalCusto.GetValueOrDefault()) * Net(s)) : null;
+        }
+
+        /// <summary>
+        /// Quantas vendas do mês ficam fora da margem por não terem custo. Na mesma base do
+        /// número de vendas: a totalmente devolvida não conta, porque não pesaria na margem.
+        /// </summary>
+        public static int SalesWithoutCost(IEnumerable<Sale> monthSales)
+            => monthSales.Count(s => s.SalCusto is null && Net(s) > 0);
 
         /// <summary>
         /// Saldo total do produto: o depósito mais todas as prateleiras.

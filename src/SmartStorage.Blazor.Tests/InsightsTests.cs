@@ -26,7 +26,7 @@ public class InsightsTests : BunitContext, IAsyncLifetime
 
     private const string CaminhoDoDashboard = "api/storage/reports/v1/dashboard";
 
-    private static object Dashboard(int ano, int mes, bool semVendas = false) => new
+    private static object Dashboard(int ano, int mes, bool semVendas = false, decimal? margem = 412.3m, int semCusto = 1) => new
     {
         year = ano,
         month = mes,
@@ -35,6 +35,8 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         units = semVendas ? 0 : 18,
         salesCount = semVendas ? 0 : 4,
         averageTicket = semVendas ? 0m : 308.63m,
+        grossMargin = semVendas ? null : margem,
+        salesWithoutCost = semVendas ? 0 : semCusto,
         stockValue = 8171.86m,
         productsWithoutCost = 2,
         productsBelowMinimum = 3,
@@ -143,10 +145,11 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         Monta();
         var cut = RenderizaInsights();
 
-        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll(".app-kpi").Count));
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".app-kpi").Count));
         var cards = cut.FindAll(".app-kpi").Select(c => c.TextContent).ToList();
         Assert.Contains(cards, c => c.Contains("Faturamento") && c.Contains("R$ 1.234,50") && c.Contains("+12,5% sobre o mês anterior"));
         Assert.Contains(cards, c => c.Contains("Unidades vendidas") && c.Contains("18") && c.Contains("em 4 vendas"));
+        Assert.Contains(cards, c => c.Contains("Margem bruta") && c.Contains("R$ 412,30") && c.Contains("1 venda sem custo fica fora"));
         Assert.Contains(cards, c => c.Contains("Valor do estoque") && c.Contains("R$ 8.171,86") && c.Contains("2 produtos com saldo sem custo"));
         Assert.Contains(cards, c => c.Contains("Abaixo do mínimo") && c.Contains("3"));
         Assert.Contains(cards, c => c.Contains("Ocupação média") && c.Contains("25,4%"));
@@ -186,9 +189,28 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         cut.WaitForAssertion(() => Assert.Contains("Sem vendas no mês anterior", cut.Markup));
         Assert.Contains($"Sem vendas em 09/{DateTime.Today.Year}.", cut.Markup);
         Assert.Contains("R$ 8.171,86", cut.Markup);
+        Assert.Equal("Margem bruta—Sem vendas no mês", Card(cut, "Margem bruta"));
         // Só os de estoque: ocupação, cobertura e capital parado.
         Assert.Equal(3, cut.FindAll(".app-insights-grid .mud-chart").Count);
     }
+
+    [Theory]
+    [InlineData(null, 3, "Margem bruta—3 vendas sem custo ficam fora", false)]
+    [InlineData(250.75, 0, "Margem brutaR$ 250,75Todas as vendas do mês têm custo", false)]
+    [InlineData(-18.5, 2, "Margem bruta-R$ 18,502 vendas sem custo ficam fora", true)]
+    public void Margem_bruta_mostra_o_valor_e_as_vendas_sem_custo_que_ficaram_de_fora(double? margem, int semCusto, string texto, bool negativa)
+    {
+        Monta(Dashboard(DateTime.Today.Year, DateTime.Today.Month, margem: (decimal?)margem, semCusto: semCusto));
+        var cut = RenderizaInsights();
+
+        cut.WaitForAssertion(() => Assert.Equal(texto, Card(cut, "Margem bruta")));
+        var valor = cut.FindAll(".app-kpi").First(c => c.TextContent.Contains("Margem bruta")).QuerySelector(".app-kpi-value")!;
+        Assert.Equal(negativa, valor.ClassList.Contains("app-kpi-down"));
+    }
+
+    private static string Card(IRenderedComponent<IComponent> cut, string titulo)
+        => string.Concat(cut.FindAll(".app-kpi").First(c => c.TextContent.Contains(titulo))
+            .Children.Select(f => f.TextContent.Trim()));
 
     [Fact]
     public void Erro_do_dashboard_aparece_sem_travar_a_tela()

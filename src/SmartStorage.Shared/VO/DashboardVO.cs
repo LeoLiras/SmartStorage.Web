@@ -22,6 +22,12 @@ namespace SmartStorage_Shared.VO
 
         public decimal AverageTicket { get; set; }
 
+        // Só das vendas com custo; nulo quando nenhuma venda do mês tem custo.
+        public decimal? GrossMargin { get; set; }
+
+        // Vendas do mês sem custo, fora da margem.
+        public int SalesWithoutCost { get; set; }
+
         public decimal StockValue { get; set; }
 
         // Produtos com saldo e sem custo médio, fora do valor do estoque e do capital parado.
