@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartStorage.Shared.Validation;
 using SmartStorage_API.Hypermedia.Filters;
-using SmartStorage_API.RabbitMQSender;
+using SmartStorage.MessageBus;
 using SmartStorage_API.Service;
 using SmartStorage_Shared.VO;
 

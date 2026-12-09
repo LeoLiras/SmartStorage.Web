@@ -6,6 +6,7 @@ using SmartStorage.AuthenticationAPI.Services;
 using SmartStorage.AuthenticationAPI.Services.Implementations;
 using SmartStorage.AuthenticationAPI.Utils;
 using SmartStorage.Configurations.Config;
+using SmartStorage.Configurations.Config.RabbitMQ;
 using SmartStorage.Shared.Config;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,9 @@ builder.Services.AddScoped<ITokenGenerator, TokenGenerator>();
 builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IUserTokenService, UserTokenServiceImplementation>();
 builder.Services.AddSingleton(TimeProvider.System);
+
+// Os e-mails de confirmação e de senha vão pela fila, sem esperar o SMTP (RF-40).
+builder.Services.AddRabbitMQSender(builder.Configuration);
 
 builder.Services.AddPolicyConfig("Blazor", ["https://localhost:4480"]);
 builder.Services.AddAuthConfiguration(builder.Configuration);

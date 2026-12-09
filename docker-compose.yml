@@ -100,11 +100,16 @@ services:
       TZ: America/Sao_Paulo
       ConnectionStrings__SqlServerConnection: "Server=sqlserver,1433;Database=SmartStorageWeb.db;User Id=sa;Password=${SQLSERVER_SA_PASSWORD};TrustServerCertificate=True;"
       TokenConfigurations__Secret: ${JWT_SECRET}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__UserName: ${RABBITMQ_USER}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
     ports:
       - "5202:8080"
     healthcheck: *dotnet-healthcheck
     depends_on:
       sqlserver:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       migrator:
         condition: service_completed_successfully

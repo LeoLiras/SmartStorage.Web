@@ -1,6 +1,4 @@
-﻿using SmartStorage.MessageBus;
-
-namespace SmartStorage_API.RabbitMQSender
+﻿namespace SmartStorage.MessageBus
 {
     public interface IRabbitMQMessageSender
     {

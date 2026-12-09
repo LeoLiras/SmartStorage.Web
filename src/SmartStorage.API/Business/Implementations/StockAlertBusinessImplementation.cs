@@ -1,5 +1,5 @@
 using SmartStorage_API.Model.Context;
-using SmartStorage_API.RabbitMQSender;
+using SmartStorage.MessageBus;
 using SmartStorage_API.Repository.Interfaces;
 using SmartStorage_Shared.Model;
 using SmartStorage_Shared.VO;

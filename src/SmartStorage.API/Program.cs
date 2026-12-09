@@ -6,7 +6,6 @@ using SmartStorage_API.Hypermedia.Enricher;
 using SmartStorage_API.Repository;
 using SmartStorage_API.Repository.Interfaces;
 using SmartStorage_API.Hypermedia.Filters;
-using SmartStorage_API.RabbitMQSender;
 using SmartStorage_API.Service;
 using SmartStorage_API.Service.Implementations;
 
@@ -57,8 +56,7 @@ builder.Services.AddDatabase(builder.Configuration);
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
 builder.Services.AddPolicyConfig("Blazor", allowedOrigins);
 
-builder.Services.AddRabbitMQ(builder.Configuration);
-builder.Services.AddSingleton<IRabbitMQMessageSender, RabbitMQMessageSender>();
+builder.Services.AddRabbitMQSender(builder.Configuration);
 
 var app = builder.Build();
 
