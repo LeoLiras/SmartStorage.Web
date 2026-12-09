@@ -30,7 +30,7 @@ das vendas por IA.
 - **Administrador** (papel `Administrador`): tudo o que o operador faz, mais
   cadastrar, editar e excluir usuários, e cadastrar, editar e excluir
   prateleiras e colaboradores
-- **Administrador geral** (papel `AdministradorGeral`) [planejado #28]:
+- **Administrador geral** (papel `AdministradorGeral`):
   cadastra empresas e gerencia os administradores de cada uma, sem ver o
   estoque nem as vendas delas (RF-49)
 - **Destinatário dos avisos**: recebe por e-mail o cadastro de produto e o
@@ -56,7 +56,7 @@ das vendas por IA.
 - Como operador, quero trabalhar o turno inteiro sem entrar de novo
 - Como usuário, quero recuperar minha senha sozinho pelo e-mail [planejado #29]
 - Como empresa, quero ver só os meus dados quando outras empresas usam o mesmo
-  sistema [planejado #28]
+  sistema
 - Como operador, quero ler o código de barras pela câmera [planejado #13]
 
 ## Fluxo principal
@@ -239,12 +239,12 @@ movimentação com autor e instante.
   dispositivo para localizar o produto
 
 ### Empresas (#28)
-- RF-35 [planejado #28]: cadastro de empresas com nome, CNPJ e situação,
+- RF-35 [feito]: cadastro de empresas com nome, CNPJ e situação,
   criando junto o primeiro administrador e o colaborador padrão
-- RF-36 [planejado #28]: todo usuário e todo dado pertencem a uma empresa, e
+- RF-36 [feito]: todo usuário e todo dado pertencem a uma empresa, e
   a aplicação só mostra os dados da empresa do usuário logado, inclusive
   relatórios, IA e alertas
-- RF-37 [planejado #28]: empresa inativa não faz login nem renova sessão, e
+- RF-37 [feito]: empresa inativa não faz login nem renova sessão, e
   as sessões abertas caem na hora (RF-46)
 - RF-49 [planejado #40]: o administrador geral cria, desativa e
   redefine a senha dos administradores de qualquer empresa, sem ver o estoque,
@@ -364,11 +364,11 @@ movimentação com autor e instante.
   responde com aviso, sem arquivo
 
 ### Planejadas
-- RN-31 [planejado #28]: código de produto e chave de NF-e são únicos por
+- RN-31 [feito]: código de produto e chave de NF-e são únicos por
   empresa; username e e-mail continuam únicos no sistema todo
-- RN-32 [planejado #28]: a empresa de um dado vem do token, nunca do corpo da
+- RN-32 [feito]: a empresa de um dado vem do token, nunca do corpo da
   requisição; ID de outra empresa é tratado como inexistente
-- RN-33 [planejado #28]: empresa não é excluída, só desativada; a empresa do
+- RN-33 [feito]: empresa não é excluída, só desativada; a empresa do
   administrador geral não pode ser desativada
 - RN-34 [feito]: senha com no mínimo 8 caracteres, ao menos uma
   letra, um número e um caractere especial (qualquer um que não seja letra,
@@ -415,7 +415,7 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
   empresa não ficar sem quem a administre por engano
 - Login de usuário desativado: 401 com a mesma mensagem de
   usuário ou senha errados
-- Login de empresa desativada [planejado #28]: com usuário e senha certos, a
+- Login de empresa desativada: com usuário e senha certos, a
   tela avisa que a empresa está inativa; com a senha errada, a mensagem é a
   genérica, para não revelar usuários
 - Refresh com access token adulterado ou de outro emissor: 401,
