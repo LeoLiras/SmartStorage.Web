@@ -7,5 +7,11 @@ namespace SmartStorage.EmailAPI.Repository.Interfaces
         Task NewProductEmail(ProductVO product);
 
         Task LowStockEmail(LowStockAlertVO alert);
+
+        Task EmailConfirmationEmail(EmailConfirmationVO confirmation);
+
+        Task PasswordResetEmail(PasswordResetVO reset);
+
+        Task PasswordChangedEmail(PasswordChangedVO changed);
     }
 }

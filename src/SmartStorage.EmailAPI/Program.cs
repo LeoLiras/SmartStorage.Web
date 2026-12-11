@@ -27,6 +27,7 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
 
+builder.Services.AddSingleton<ISmtpSender, SmtpSender>();
 builder.Services.AddSingleton<IEmailRepository, EmailRepository>();
 
 builder.Services.AddRabbitMQ(builder.Configuration);
