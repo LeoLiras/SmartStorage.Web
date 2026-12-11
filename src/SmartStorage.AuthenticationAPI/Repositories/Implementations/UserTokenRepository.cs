@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartStorage.Shared.Enum;
 using SmartStorage_API.Model.Context;
 using SmartStorage_Shared.Model;
 
@@ -27,6 +28,15 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
             return _context.UserTokens
                 .Where(t => t.UtkId == tokenId && t.UtkUsedAt == null)
                 .ExecuteUpdate(s => s.SetProperty(t => t.UtkUsedAt, usedAt)) == 1;
+        }
+
+        // Marca como usados, em vez de apagar, os links do mesmo tipo ainda abertos: o link
+        // anterior para de valer, e o histórico de envios fica.
+        public void InvalidateUserTokens(long userId, TipoTokenUsuario type, DateTime at)
+        {
+            _context.UserTokens
+                .Where(t => t.UtkUseId == userId && t.UtkType == type && t.UtkUsedAt == null)
+                .ExecuteUpdate(s => s.SetProperty(t => t.UtkUsedAt, at));
         }
     }
 }

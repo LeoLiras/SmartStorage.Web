@@ -30,6 +30,7 @@ builder.Services.AddScoped<ICompanyService, CompanyServiceImplementation>();
 builder.Services.AddScoped<ITokenGenerator, TokenGenerator>();
 builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IUserTokenService, UserTokenServiceImplementation>();
+builder.Services.AddScoped<IUserEmailService, UserEmailServiceImplementation>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IFrontendLinks>(new FrontendLinks(builder.Configuration["Frontend:BaseUrl"]));
 

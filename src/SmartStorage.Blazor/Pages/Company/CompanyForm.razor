@@ -36,6 +36,9 @@ else
                     <MudItem xs="12" sm="5">
                         <MudTextField @bind-Value="company.Admin.Username" T="string" Label="Login" MaxLength="50" Required="true" RequiredError="Informe o usuário do administrador." Variant="Variant.Outlined" />
                     </MudItem>
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="company.Admin.Email" T="string" Label="E-mail" HelperText="O administrador recebe o link de confirmação neste endereço." InputType="InputType.Email" MaxLength="@EmailPolicy.MaxLength" Required="true" RequiredError="@EmailPolicy.RequiredMessage" Validation="@(new Func<string, string>(ValidateEmail))" Variant="Variant.Outlined" />
+                    </MudItem>
                     <MudItem xs="12" sm="6">
                         <MudTextField @bind-Value="company.Admin.Password" T="string" Label="Senha" HelperText="@PasswordPolicy.RuleMessage" InputType="InputType.Password" Required="true" RequiredError="A senha é obrigatória!" Validation="@(new Func<string, string>(ValidatePassword))" Variant="Variant.Outlined" />
                     </MudItem>
@@ -129,6 +132,9 @@ else
     // Em branco, quem avisa é o Required do campo.
     private string ValidateCnpj(string value)
         => string.IsNullOrWhiteSpace(value) || CnpjPolicy.IsValid(CnpjText.Normalize(value)) ? null : "CNPJ inválido.";
+
+    private string ValidateEmail(string value)
+        => string.IsNullOrWhiteSpace(value) ? null : EmailPolicy.Validate(value);
 
     private string ValidatePassword(string value)
         => string.IsNullOrEmpty(value) ? null : PasswordPolicy.Validate(value);

@@ -18,6 +18,11 @@ namespace SmartStorage.Shared.VO
 
         public bool Active { get; set; }
 
+        // Nulo nos usuários de antes da #29, que continuam entrando sem e-mail.
+        public string Email { get; set; }
+
+        public bool EmailConfirmed { get; set; }
+
         public List<HyperMediaLink> Links { get; set; } = new List<HyperMediaLink>();
 
         public static UserAccountVO Parse(User origin)
@@ -31,7 +36,9 @@ namespace SmartStorage.Shared.VO
                 Username = origin.Username,
                 FullName = origin.FullName,
                 Type = origin.UseType,
-                Active = origin.UseActive
+                Active = origin.UseActive,
+                Email = origin.UseEmail,
+                EmailConfirmed = origin.UseEmailConfirmed
             };
         }
 

@@ -8,6 +8,8 @@ namespace SmartStorage.AuthenticationAPI.Repositories
     {
         User FindByUsername(string username);
 
+        User FindUserTokenOwner(long userId);
+
         string FindCompanyName(int companyId);
 
         bool IsCompanyActive(int companyId);

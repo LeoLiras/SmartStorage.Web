@@ -254,7 +254,11 @@ que for abandonada deixa o número sem uso.
   endpoints anônimos e Mailpit no compose; RF-38, RF-40, RN-35 a RN-37), com
   dois ajustes: a regra de senha é a `PasswordPolicy` (D-22), e a redefinição
   troca o `UseSessionStamp` além de zerar o refresh token, para a sessão cair
-  na hora (RF-39, RF-46)
+  na hora (RF-39, RF-46). O e-mail é obrigatório também no primeiro
+  administrador da empresa nova. O link é usado sem login, então sem empresa
+  na requisição: o dono do token já consumido é achado pelo id com
+  `IgnoreQueryFilters()`, e o e-mail repetido, único no sistema todo, é
+  recusado só pelo índice, sem consulta que fure o filtro
 - D-39: o limite de tentativas usa o `AddRateLimiter` do próprio ASP.NET
   Core, sem pacote novo; o Mailpit é só uma imagem de desenvolvimento
 
@@ -275,7 +279,8 @@ que for abandonada deixa o número sem uso.
   `IgnoreQueryFilters()` com o filtro de tipo explícito (RF-49). Fora dele, só
   a busca de usuário pelo username o usa: o login, o refresh, a checagem da
   sessão e a conferência de username repetido rodam antes de haver empresa na
-  requisição, e o username é único no sistema todo (RN-31)
+  requisição, e o username é único no sistema todo (RN-31); e, pela D-38, a
+  do dono de um token de e-mail já consumido
 
 ### IA (#27, #5)
 - D-42: o provedor fica atrás do `IChatClient` (`Microsoft.Extensions.AI`),

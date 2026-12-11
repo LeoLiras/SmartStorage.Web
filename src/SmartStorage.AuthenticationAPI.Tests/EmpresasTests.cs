@@ -9,9 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SmartStorage.AuthenticationAPI.Contract;
+using SmartStorage.MessageBus;
 using SmartStorage.Shared.Auth;
 using SmartStorage.Shared.Enum;
 using SmartStorage_Shared.Model;
+using SmartStorage_Shared.VO;
 
 namespace SmartStorage.AuthenticationAPI.Tests;
 
@@ -69,8 +71,8 @@ public class EmpresasTests : IDisposable
     }
 
     private static object Corpo(string nome = "Empresa Nova", string cnpj = CnpjLivre, string username = "maria",
-        string fullName = "Maria Souza", string senha = "Senha@123")
-        => new { name = nome, cnpj, admin = new { username, fullName, password = senha } };
+        string fullName = "Maria Souza", string senha = "Senha@123", string email = "maria@example.com")
+        => new { name = nome, cnpj, admin = new { username, fullName, password = senha, email } };
 
     private static async Task Recusa(HttpResponseMessage resposta, string mensagem)
     {
@@ -212,6 +214,38 @@ public class EmpresasTests : IDisposable
         NadaGravado();
     }
 
+    [Theory]
+    [InlineData(null, "O e-mail é obrigatório.")]
+    [InlineData("maria", "Informe um e-mail válido.")]
+    public async Task Administrador_sem_e_mail_valido_nao_grava_a_empresa(string email, string mensagem)
+    {
+        using var cliente = Cliente();
+
+        await Recusa(await cliente.PostAsJsonAsync(Rota, Corpo(email: email)), mensagem);
+        NadaGravado();
+        _api.Fila.DidNotReceiveWithAnyArgs().SendMessage(default, default);
+    }
+
+    [Fact]
+    public async Task Administrador_da_empresa_nova_recebe_o_link_de_confirmacao()
+    {
+        _api.Empresas.CreateNewCompany(Arg.Any<Company>(), Arg.Any<User>(), Arg.Any<Employee>()).Returns(c =>
+        {
+            c.Arg<User>().Id = 30;
+            return c.Arg<Company>();
+        });
+        using var cliente = Cliente();
+
+        Assert.Equal(HttpStatusCode.OK, (await cliente.PostAsJsonAsync(Rota, Corpo(email: " maria@example.com "))).StatusCode);
+
+        _api.Empresas.Received(1).CreateNewCompany(Arg.Any<Company>(),
+            Arg.Is<User>(u => u.UseEmail == "maria@example.com" && !u.UseEmailConfirmed), Arg.Any<Employee>());
+        _api.Tokens.Received(1).CreateNewUserToken(Arg.Is<UserToken>(t => t.UtkUseId == 30 && t.UtkType == TipoTokenUsuario.ConfirmacaoEmail));
+        _api.Fila.Received(1).SendMessage(
+            Arg.Is<BaseMessage>(m => m is EmailConfirmationVO && ((EmailConfirmationVO)m).Email == "maria@example.com"),
+            EmailConfirmationVO.QueueName);
+    }
+
     [Fact]
     public async Task Cadastro_sem_administrador_nao_grava_a_empresa()
     {
@@ -224,6 +258,7 @@ public class EmpresasTests : IDisposable
     [Theory]
     [InlineData("UQ_Company_cnpj", "Já existe uma empresa com esse CNPJ.")]
     [InlineData("UQ_users_user_name", "Já existe um usuário com esse nome.")]
+    [InlineData("UQ_User_email", "Já existe um usuário com esse e-mail.")]
     public async Task Indice_unico_violado_na_corrida_vira_recusa_de_regra(string indice, string mensagem)
     {
         _api.Empresas.CreateNewCompany(Arg.Any<Company>(), Arg.Any<User>(), Arg.Any<Employee>()).Throws(new DbUpdateException("Erro ao salvar.",

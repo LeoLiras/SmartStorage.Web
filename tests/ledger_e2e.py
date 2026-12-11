@@ -2160,6 +2160,12 @@ _SENHAS_FORA_DA_REGRA = [
 ]
 
 
+def _email_de(username):
+    """O e-mail e obrigatorio no cadastro desde a #29 e unico no sistema; derivado do username,
+    que ja e unico por execucao. O dominio example.com nao recebe e-mail de verdade."""
+    return "%s@example.com" % username.lower()
+
+
 def _apaga_usuarios_de_teste():
     """So existe usuario do CT-54 no banco se a regra regredir; ele nunca movimenta
     estoque, entao a FK do ledger nao impede apaga-lo."""
@@ -2173,7 +2179,7 @@ def ct54(ctx):
         for indice, (descricao, senha) in enumerate(_SENHAS_FORA_DA_REGRA, 1):
             username = "%s%s_%d" % (_PREFIXO_USUARIO, EXECUCAO, indice)
             status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-                "username": username, "password": senha,
+                "username": username, "password": senha, "email": _email_de(username),
                 "fullname": "%s %s CT54" % (PREFIXO, EXECUCAO), "type": 0,
             })
             R.exige(status == 400 and "A senha precisa ter ao menos 8 caracteres" in _mensagem(corpo),
@@ -2316,7 +2322,7 @@ def ct57(ctx):
     username = _PREFIXO_USUARIO_CT57 + EXECUCAO
     try:
         status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-            "username": username, "password": _SENHA_CT57,
+            "username": username, "password": _SENHA_CT57, "email": _email_de(username),
             "fullname": "%s %s CT57" % (PREFIXO, EXECUCAO), "type": 0})
         if status != 200:
             raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
@@ -2482,7 +2488,7 @@ def _abre_outra_empresa(ctx, codigo, cnpj):
                       "OUTPUT INSERTED.ComId VALUES ('%s', '%s', GETDATE(), 1)"
                       % (nome.replace("'", "''"), cnpj))[0][0])
     status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-        "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
+        "username": username, "password": _SENHA_EMPRESA, "email": _email_de(username), "fullname": nome, "type": 1})
     if status != 200:
         raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s" % (status, _mensagem(corpo)))
     usuario = id_do_usuario(username)
@@ -2548,7 +2554,7 @@ def ct59(ctx):
             raise Erro("pre-condicao falhou: venda recusada")
         venda = int(sql("SELECT MAX(SalId) FROM dbo.Sale WHERE SalEntId=%d" % entrada)[0][0])
         status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-            "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
+            "username": username, "password": _SENHA_EMPRESA, "email": _email_de(username), "fullname": nome, "type": 1})
         if status != 200:
             raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
                        % (status, _mensagem(corpo)))
@@ -2618,7 +2624,7 @@ def ct60(ctx):
                           % (nome.replace("'", "''"), _CNPJ_CT60))[0][0])
         # O usuario e o unico que muda de empresa no banco: nao ha rota que escolha a empresa.
         status, corpo = ctx.api("POST", "/api/auth/v1/create", {
-            "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 1})
+            "username": username, "password": _SENHA_EMPRESA, "email": _email_de(username), "fullname": nome, "type": 1})
         if status != 200:
             raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
                        % (status, _mensagem(corpo)))
@@ -2644,7 +2650,7 @@ def ct60(ctx):
         produto = _id_pelo_nome(ctx, nome)
         usuario_novo = _PREFIXO_USUARIO_EMPRESA + "60b_" + EXECUCAO
         cria("/api/auth/v1/create", dict(da_padrao, useComId=1, username=usuario_novo,
-             password=_SENHA_EMPRESA, fullname=nome, type=0))
+             password=_SENHA_EMPRESA, email=_email_de(usuario_novo), fullname=nome, type=0))
         xml, chave, _ = _nota([(None, "Item CT60", "UN", 2, 10.0)])
         cria("/api/storage/invoices/v1", dict(da_padrao, invComId=1, xml=xml,
              items=[_item_existente(1, produto, 1, 2)]))
@@ -3216,7 +3222,8 @@ def ct66(ctx):
     tabelas = ("Company", "[User]", "Employee")
 
     def corpo_de(cnpj=_CNPJ_CT66, usuario=username, senha=_SENHA_EMPRESA):
-        return {"name": nome, "cnpj": cnpj, "admin": {"username": usuario, "fullName": nome, "password": senha}}
+        return {"name": nome, "cnpj": cnpj,
+                "admin": {"username": usuario, "fullName": nome, "password": senha, "email": _email_de(usuario)}}
 
     try:
         _desfaz_empresas_de_teste(ctx.usuario)
@@ -3293,7 +3300,7 @@ def ct67(ctx):
         for lado, sufixo in ((ctx, "A"), (outra, "B")):
             username = "%sCT67%s_%s" % (_PREFIXO_USUARIO_EMPRESA, sufixo, EXECUCAO)
             status, corpo = lado.api("POST", "/api/auth/v1/create", {
-                "username": username, "password": _SENHA_EMPRESA, "fullname": nome, "type": 0})
+                "username": username, "password": _SENHA_EMPRESA, "email": _email_de(username), "fullname": nome, "type": 0})
             if status != 200:
                 raise Erro("usuario de teste %s nao cadastrado (HTTP %s): %s" % (sufixo, status, _mensagem(corpo)))
             alvos[sufixo] = id_do_usuario(username)

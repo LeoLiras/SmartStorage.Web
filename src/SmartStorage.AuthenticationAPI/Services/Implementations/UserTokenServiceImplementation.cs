@@ -34,6 +34,9 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenBytes));
             var now = Now();
 
+            // Só o link mais recente vale: o reenvio e um pedido novo de redefinição invalidam o anterior.
+            _repository.InvalidateUserTokens(userId, type, now);
+
             _repository.CreateNewUserToken(new UserToken
             {
                 UtkUseId = userId,

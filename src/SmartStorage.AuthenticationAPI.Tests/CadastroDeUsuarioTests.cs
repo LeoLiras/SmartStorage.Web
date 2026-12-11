@@ -9,6 +9,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using SmartStorage.AuthenticationAPI.Contract;
 using SmartStorage.AuthenticationAPI.Repositories;
+using SmartStorage.AuthenticationAPI.Services;
 using SmartStorage.AuthenticationAPI.Services.Implementations;
 using SmartStorage.Shared.Auth;
 using SmartStorage.Shared.Enum;
@@ -33,13 +34,14 @@ public class CadastroDeUsuarioTests : IClassFixture<ApiEmMemoria>
         _api.Usuarios.ClearReceivedCalls();
     }
 
-    private UserAuthServiceImplementation Servico() => new(_usuarios, Substitute.For<IPasswordHasher>());
+    private UserAuthServiceImplementation Servico() => new(_usuarios, Substitute.For<IPasswordHasher>(), Substitute.For<IUserEmailService>());
 
     private static AccountCredentialsVO Conta(string username) => new()
     {
         Username = username,
         Fullname = "Nome Completo",
         Password = "Senha@1234",
+        Email = $"{username}@example.com",
         Type = TipoUsuario.Usuario
     };
 

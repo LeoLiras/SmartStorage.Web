@@ -9,11 +9,11 @@ namespace SmartStorage.AuthenticationAPI.Tests;
 /// As mensagens que a AuthenticationAPI publica para a EmailAPI (RF-40): uma fila por tipo, e o
 /// corpo com os campos do tipo de verdade.
 /// </summary>
-public class MensagensDeEmailTests : IClassFixture<ApiEmMemoria>
+public class MensagensDeEmailTests : IClassFixture<ApiConfigurada>
 {
-    private readonly ApiEmMemoria _api;
+    private readonly ApiConfigurada _api;
 
-    public MensagensDeEmailTests(ApiEmMemoria api) => _api = api;
+    public MensagensDeEmailTests(ApiConfigurada api) => _api = api;
 
     [Fact]
     public void Cada_tipo_de_mensagem_tem_a_sua_fila()

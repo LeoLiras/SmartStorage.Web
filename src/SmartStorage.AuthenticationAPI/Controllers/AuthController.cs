@@ -17,15 +17,18 @@ namespace SmartStorage.AuthenticationAPI.Controllers
     {
         private readonly ILoginService _loginService;
         private readonly IUserAuthService _userAuthService;
+        private readonly IUserEmailService _userEmailService;
         private readonly ILogger<AuthController> _logger;
 
         public AuthController(
             ILoginService loginService,
             IUserAuthService userAuthService,
+            IUserEmailService userEmailService,
             ILogger<AuthController> logger)
         {
             _loginService = loginService;
             _userAuthService = userAuthService;
+            _userEmailService = userEmailService;
             _logger = logger;
         }
 
@@ -175,6 +178,25 @@ namespace SmartStorage.AuthenticationAPI.Controllers
             var result = _loginService.Create(user);
 
             return Ok(result);
+        }
+
+        [HttpPost("confirm-email")]
+        [AllowAnonymous]
+        public IActionResult ConfirmEmail([FromBody] ConfirmEmailVO data)
+        {
+            _userEmailService.ConfirmEmail(data);
+
+            return NoContent();
+        }
+
+        // 204 sempre, exista o usuário ou não (RN-35).
+        [HttpPost("resend-confirmation")]
+        [AllowAnonymous]
+        public IActionResult ResendConfirmation([FromBody] ResendConfirmationVO data)
+        {
+            _userEmailService.ResendEmailConfirmation(data);
+
+            return NoContent();
         }
 
     }

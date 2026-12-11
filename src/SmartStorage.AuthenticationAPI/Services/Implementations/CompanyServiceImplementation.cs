@@ -23,6 +23,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         private readonly ICompanyContext _companyContext;
 
+        private readonly IUserEmailService _userEmail;
+
         #endregion
 
         #region Construtores
@@ -31,12 +33,14 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             ICompanyRepository companies,
             IUserRepository users,
             IPasswordHasher passwordHasher,
-            ICompanyContext companyContext)
+            ICompanyContext companyContext,
+            IUserEmailService userEmail)
         {
             _companies = companies;
             _users = users;
             _passwordHasher = passwordHasher;
             _companyContext = companyContext;
+            _userEmail = userEmail;
         }
 
         #endregion
@@ -82,6 +86,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 FullName = data.Admin.FullName,
                 UseType = TipoUsuario.Administrador,
                 Password = _passwordHasher.Hash(data.Admin.Password),
+                UseEmail = data.Admin.Email.Trim(),
+                UseEmailConfirmed = false,
                 RefreshToken = string.Empty,
                 RefreshTokenExpiryTime = null
             };
@@ -95,7 +101,12 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 EmpDateRegister = now
             };
 
-            return Save(() => _companies.CreateNewCompany(company, admin, employee));
+            var created = Save(() => _companies.CreateNewCompany(company, admin, employee));
+
+            // Depois do commit, para não mandar link de um administrador que a transação desfez.
+            _userEmail.SendEmailConfirmation(admin);
+
+            return created;
         }
 
         public Company UpdateCompany(int companyId, CompanyUpdateVO data)
@@ -161,6 +172,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             if (reason is not null)
                 throw new BusinessException(reason);
+
+            UserAuthServiceImplementation.EnsureEmail(admin.Email);
         }
 
         private static void EnsureLength(string value, int max)
@@ -184,6 +197,10 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UQ_users_user_name") == true)
             {
                 throw new BusinessException(UserAuthServiceImplementation.DuplicateUsernameMessage);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UQ_User_email") == true)
+            {
+                throw new BusinessException(UserAuthServiceImplementation.DuplicateEmailMessage);
             }
         }
 

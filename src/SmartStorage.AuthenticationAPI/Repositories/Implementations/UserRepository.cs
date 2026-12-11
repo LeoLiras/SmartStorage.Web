@@ -14,6 +14,14 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
             return _context.Users.IgnoreQueryFilters().SingleOrDefault(u => u.Username == username);
         }
 
+        // Sem o filtro de empresa, como o FindByUsername: o link do e-mail é usado sem login, então
+        // sem empresa. Só pode ser chamado com o id de um token já consumido (válido, do tipo certo
+        // e no prazo), que é o que prova quem é o usuário, como a senha no login.
+        public User FindUserTokenOwner(long userId)
+        {
+            return _context.Users.IgnoreQueryFilters().SingleOrDefault(u => u.Id == userId);
+        }
+
         public string FindCompanyName(int companyId)
         {
             return _context.Companies.Where(c => c.ComId == companyId).Select(c => c.ComName).Single();

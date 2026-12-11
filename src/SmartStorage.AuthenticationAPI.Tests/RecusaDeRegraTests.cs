@@ -1,6 +1,7 @@
 using NSubstitute;
 using SmartStorage.AuthenticationAPI.Contract;
 using SmartStorage.AuthenticationAPI.Repositories;
+using SmartStorage.AuthenticationAPI.Services;
 using SmartStorage.AuthenticationAPI.Services.Implementations;
 using SmartStorage.Shared.Validation;
 using SmartStorage_Shared.Model;
@@ -11,7 +12,7 @@ public class RecusaDeRegraTests
 {
     private readonly IUserRepository _usuarios = Substitute.For<IUserRepository>();
 
-    private UserAuthServiceImplementation Servico() => new(_usuarios, Substitute.For<IPasswordHasher>());
+    private UserAuthServiceImplementation Servico() => new(_usuarios, Substitute.For<IPasswordHasher>(), Substitute.For<IUserEmailService>());
 
     [Fact]
     public void Usuario_inexistente_e_recusa_de_regra()

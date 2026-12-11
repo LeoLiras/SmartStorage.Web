@@ -109,12 +109,13 @@ public class EmpresasTests : BunitContext, IAsyncLifetime
         => cut.FindAll("button").Single(b => b.TextContent.Trim() == texto).Click();
 
     private static void Cadastra(IRenderedComponent<IComponent> cut, string nome = "Nova", string cnpj = "11.444.777/0001-61",
-        string senha = "Senha@123", string confirmacao = "Senha@123")
+        string senha = "Senha@123", string confirmacao = "Senha@123", string email = "maria@example.com")
     {
         Campo(cut, "Nome da empresa").Change(nome);
         Campo(cut, "CNPJ").Change(cnpj);
         Campo(cut, "Nome Completo").Change("Maria Souza");
         Campo(cut, "Login").Change("maria");
+        Campo(cut, "E-mail").Change(email);
         Campo(cut, "Senha").Change(senha);
         Campo(cut, "Confirmar Senha").Change(confirmacao);
         Clica(cut, "Cadastrar");
@@ -229,7 +230,8 @@ public class EmpresasTests : BunitContext, IAsyncLifetime
         Assert.Equal("12ABC34501DE35", corpo.GetProperty("cnpj").GetString());
 
         var admin = corpo.GetProperty("admin");
-        Assert.Equal(new[] { "fullName", "password", "username" }, admin.EnumerateObject().Select(c => c.Name).OrderBy(n => n));
+        Assert.Equal(new[] { "email", "fullName", "password", "username" }, admin.EnumerateObject().Select(c => c.Name).OrderBy(n => n));
+        Assert.Equal("maria@example.com", admin.GetProperty("email").GetString());
         Assert.Equal("maria", admin.GetProperty("username").GetString());
         Assert.Equal("Maria Souza", admin.GetProperty("fullName").GetString());
         Assert.Equal("Senha@123", admin.GetProperty("password").GetString());
@@ -272,6 +274,18 @@ public class EmpresasTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void E_mail_invalido_do_administrador_nao_envia_e_mostra_o_motivo()
+    {
+        var api = Monta();
+        var cut = Abre<CreateCompany>();
+
+        Cadastra(cut, email: "maria");
+
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".mud-input-error"), e => e.TextContent.Contains("Informe um e-mail válido.")));
+        Assert.Empty(api.Requisicoes);
+    }
+
+    [Fact]
     public void Cadastro_vazio_cobra_tambem_o_administrador()
     {
         var api = Monta();
@@ -281,6 +295,7 @@ public class EmpresasTests : BunitContext, IAsyncLifetime
 
         cut.WaitForAssertion(() => Assert.Contains("Informe o usuário do administrador.", cut.Markup));
         Assert.Contains("Informe o nome completo do administrador.", cut.Markup);
+        Assert.Contains("O e-mail é obrigatório.", cut.Markup);
         Assert.Empty(api.Requisicoes);
     }
 

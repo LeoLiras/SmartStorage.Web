@@ -8,12 +8,14 @@ using SmartStorage_Shared.Model;
 
 namespace SmartStorage.AuthenticationAPI.Services.Implementations
 {
-    public class UserAuthServiceImplementation(IUserRepository repository, IPasswordHasher passwordHasher) : IUserAuthService
+    public class UserAuthServiceImplementation(IUserRepository repository, IPasswordHasher passwordHasher, IUserEmailService userEmail) : IUserAuthService
 
     {
         private readonly IUserRepository _repository = repository;
 
         private readonly IPasswordHasher _passwordHasher = passwordHasher;
+
+        private readonly IUserEmailService _userEmail = userEmail;
 
         public User FindByUsername(string username)
         {
@@ -49,6 +51,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         internal const string DuplicateUsernameMessage = "Já existe um usuário com esse nome.";
 
+        internal const string DuplicateEmailMessage = "Já existe um usuário com esse e-mail.";
+
         private const string SamePasswordMessage = "A nova senha precisa ser diferente da atual.";
 
         // O administrador geral está acima das empresas: se o cadastro e a edição o aceitassem,
@@ -79,6 +83,14 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 throw new BusinessException(reason);
         }
 
+        internal static void EnsureEmail(string email)
+        {
+            var reason = EmailPolicy.Validate(email);
+
+            if (reason is not null)
+                throw new BusinessException(reason);
+        }
+
         private void EnsureNewPassword(User user, string newPassword)
         {
             EnsurePasswordPolicy(newPassword);
@@ -96,6 +108,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             EnsurePasswordPolicy(dto.Password);
 
+            EnsureEmail(dto.Email);
+
             if (_repository.FindByUsername(dto.Username) is not null)
                 throw new BusinessException(DuplicateUsernameMessage);
 
@@ -105,13 +119,17 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 FullName = dto.Fullname,
                 UseType = dto.Type,
                 Password = _passwordHasher.Hash(dto.Password),
+                UseEmail = dto.Email.Trim(),
+                UseEmailConfirmed = false,
                 RefreshToken = string.Empty,
                 RefreshTokenExpiryTime = null
             };
 
+            User created;
+
             try
             {
-                return _repository.Create(entity);
+                created = _repository.Create(entity);
             }
             // Dois cadastros do mesmo nome ao mesmo tempo passam os dois pela consulta acima;
             // quem barra o segundo é o índice único, e só essa violação vira recusa de regra.
@@ -119,6 +137,16 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             {
                 throw new BusinessException(DuplicateUsernameMessage);
             }
+            // O e-mail é único no sistema todo, e a consulta antes de gravar precisaria furar o filtro
+            // de empresa; quem barra o repetido é só o índice.
+            catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UQ_User_email") == true)
+            {
+                throw new BusinessException(DuplicateEmailMessage);
+            }
+
+            _userEmail.SendEmailConfirmation(created);
+
+            return created;
         }
 
         public User UpdateUser(long userId, UserUpdateVO data)
