@@ -103,6 +103,9 @@ services:
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__UserName: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      # Os links dos e-mails saem daqui, nunca do Host da requisicao; com o tunel,
+      # o FRONTEND_BASE_URL do .env troca pelo endereco publico.
+      Frontend__BaseUrl: ${FRONTEND_BASE_URL:-http://localhost:5000}
     ports:
       - "5202:8080"
     healthcheck: *dotnet-healthcheck
@@ -126,6 +129,10 @@ services:
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__UserName: ${RABBITMQ_USER}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      # Sem EMAIL_PROVEDOR no .env, os e-mails vao para o Mailpit e nada sai de
+      # verdade; com ele, para o SMTP real.
+      Email__Provedor: ${EMAIL_PROVEDOR:-mailpit}
+      Email__Porta: ${EMAIL_PORTA:-1025}
       Email__Username: ${EMAIL_USERNAME}
       Email__Password: ${EMAIL_PASSWORD}
       Email__Destinatario: ${EMAIL_DESTINATARIO}
@@ -138,8 +145,22 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      mailpit:
+        condition: service_healthy
       migrator:
         condition: service_completed_successfully
+
+  # So para desenvolvimento e testes: recebe os e-mails sem entrega-los e os
+  # mostra em http://localhost:8025. A imagem ja traz o healthcheck (readyz).
+  mailpit:
+    image: axllent/mailpit:latest
+    environment:
+      # A EmailAPI sempre faz login no SMTP; sem certificado, o Mailpit so aceita
+      # login sem TLS com estas duas opcoes, e qualquer usuario e senha servem.
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "8025:8025"
 
   aiapi:
     image: lelep0/smartstorage-aiapi:${IMAGE_TAG:-latest}

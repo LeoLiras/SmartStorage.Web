@@ -29,7 +29,9 @@ namespace SmartStorage.EmailAPI.Repository
         {
             using var client = new SmtpClient();
 
-            await client.ConnectAsync(_settings.Provedor, _settings.Porta, MailKit.Security.SecureSocketOptions.StartTls);
+            // StartTlsWhenAvailable, e não StartTls, porque o Mailpit do compose não tem certificado
+            // e não oferece STARTTLS; o SMTP real oferece, e a conexão segue cifrada.
+            await client.ConnectAsync(_settings.Provedor, _settings.Porta, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable);
             await client.AuthenticateAsync(_settings.Username, _settings.Password);
             await client.SendAsync(message);
             await client.DisconnectAsync(true);

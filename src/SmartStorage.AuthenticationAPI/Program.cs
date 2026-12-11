@@ -31,6 +31,7 @@ builder.Services.AddScoped<ITokenGenerator, TokenGenerator>();
 builder.Services.AddScoped<IUserTokenRepository, UserTokenRepository>();
 builder.Services.AddScoped<IUserTokenService, UserTokenServiceImplementation>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IFrontendLinks>(new FrontendLinks(builder.Configuration["Frontend:BaseUrl"]));
 
 // Os e-mails de confirmação e de senha vão pela fila, sem esperar o SMTP (RF-40).
 builder.Services.AddRabbitMQSender(builder.Configuration);
