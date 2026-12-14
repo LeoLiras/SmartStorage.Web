@@ -143,7 +143,7 @@
                 "signin"
               ]
             },
-            "description": "Autentica com o usuário e a senha do ambiente e guarda o token de acesso e o refresh token nas variáveis accessToken e refreshToken da coleção. O token vale 60 minutos, e a sessão, 9 horas desde o login; no meio delas, use \"Renovar sessão\", e depois, rode de novo. Com usuário e senha certos, mas a empresa inativa, responde 400 \"Empresa inativa.\". Papel exigido: nenhum, a rota é anônima.",
+            "description": "Autentica com o usuário e a senha do ambiente e guarda o token de acesso e o refresh token nas variáveis accessToken e refreshToken da coleção. O token vale 60 minutos, e a sessão, 9 horas desde o login; no meio delas, use \"Renovar sessão\", e depois, rode de novo. Com usuário e senha certos, mas a empresa inativa, responde 400 \"Empresa inativa.\". Com usuário e senha certos e a empresa ativa, quem tem e-mail cadastrado e ainda não confirmado recebe 400 \"E-mail não confirmado.\"; quem não tem e-mail entra normalmente. Papel exigido: nenhum, a rota é anônima.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
@@ -344,10 +344,10 @@
                 "create"
               ]
             },
-            "description": "Cria um usuário. type 0 é Usuário comum e 1 é Administrador; o 2, administrador geral, responde 400 \"Tipo de usuário inválido.\". Senha fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\". No banco do seed, ele nasce com o id da variável newUserId. Papel exigido: Administrador.",
+            "description": "Cria um usuário. type 0 é Usuário comum e 1 é Administrador; o 2, administrador geral, responde 400 \"Tipo de usuário inválido.\". O e-mail é obrigatório e único no sistema todo, e o usuário nasce com ele pendente: recebe o link de confirmação e só entra depois de confirmar. Senha fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\". No banco do seed, ele nasce com o id da variável newUserId. Papel exigido: Administrador.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"postman.exemplo\",\n  \"password\": \"Exemplo@123\",\n  \"fullname\": \"Usuário de Exemplo do Postman\",\n  \"type\": 0\n}",
+              "raw": "{\n  \"username\": \"postman.exemplo\",\n  \"password\": \"Exemplo@123\",\n  \"email\": \"postman.exemplo@example.com\",\n  \"fullname\": \"Usuário de Exemplo do Postman\",\n  \"type\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -504,6 +504,158 @@
               ]
             },
             "description": "Revoga o refresh token do usuário logado, identificado pelo token, e responde 204 sem corpo. Depois dele, o \"Renovar sessão\" responde 401 até um novo \"Entrar\"; o token de acesso atual continua valendo até vencer. Papel exigido: qualquer usuário autenticado."
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmar e-mail",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/v1/confirm-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "v1",
+                "confirm-email"
+              ]
+            },
+            "description": "Confirma o e-mail com o token do link enviado no cadastro, que vale 24 horas e só uma vez; o token é o valor de token= no link, e no ambiente local o e-mail chega ao Mailpit (http://localhost:8025). Responde 204 sem corpo; token inexistente, vencido, já usado ou de outro tipo responde 400 \"Link inválido ou vencido.\". Papel exigido: nenhum, a rota é anônima.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"cole-aqui-o-token-do-link\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reenviar confirmação de e-mail",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/v1/resend-confirmation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "v1",
+                "resend-confirmation"
+              ]
+            },
+            "description": "Gera um link de confirmação novo, que invalida o anterior, para o usuário com e-mail pendente; o exemplo é o usuário de \"Criar usuário\". Responde 204 sem corpo exista o usuário ou não, e só envia o e-mail a quem está ativo, de empresa ativa e com o e-mail ainda não confirmado. Papel exigido: nenhum, a rota é anônima.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"postman.exemplo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Esqueci minha senha",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/v1/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "v1",
+                "forgot-password"
+              ]
+            },
+            "description": "Pede o link de redefinição de senha pelo usuário ou pelo e-mail. O link vale 30 minutos, invalida o pedido anterior e só vai a quem tem e-mail confirmado, está ativo e é de empresa ativa. Responde 204 sem corpo exista o usuário ou não. Papel exigido: nenhum, a rota é anônima.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Redefinir senha",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/v1/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "v1",
+                "reset-password"
+              ]
+            },
+            "description": "Define a senha nova com o token do link de \"Esqueci minha senha\". Responde 204 sem corpo, encerra na hora as sessões abertas do usuário, inclusive o refresh token, e envia o aviso de senha alterada. Token inexistente, vencido, já usado ou de outro tipo, ou de usuário ou empresa desativados depois do pedido, responde 400 \"Link inválido ou vencido.\"; senha fora da regra responde 400 \"A senha precisa ter ao menos 8 caracteres, com uma letra, um número e um caractere especial.\", e igual à atual, 400 \"A nova senha precisa ser diferente da atual.\", e nos dois casos o link continua valendo. Papel exigido: nenhum, a rota é anônima.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"cole-aqui-o-token-do-link\",\n  \"newPassword\": \"Exemplo@456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         }
@@ -1761,10 +1913,10 @@
                 "v1"
               ]
             },
-            "description": "Cria a empresa, o colaborador padrão e o primeiro administrador dela, tudo ou nada. O CNPJ vai sem pontuação: inválido responde 400 \"CNPJ inválido.\", e repetido, 400 \"Já existe uma empresa com esse CNPJ.\". O nome vai até 120 caracteres. O usuário do administrador não pode repetir em nenhuma empresa, e a senha segue a regra de senha. No banco do seed, ela nasce com o id da variável newCompanyId. Papel exigido: Administrador geral; os demais recebem 403.",
+            "description": "Cria a empresa, o colaborador padrão e o primeiro administrador dela, tudo ou nada. O CNPJ vai sem pontuação: inválido responde 400 \"CNPJ inválido.\", e repetido, 400 \"Já existe uma empresa com esse CNPJ.\". O nome vai até 120 caracteres. O usuário do administrador não pode repetir em nenhuma empresa, e a senha segue a regra de senha. O e-mail do administrador é obrigatório e único no sistema todo, e nasce pendente: ele recebe o link de confirmação e só entra depois de confirmar. No banco do seed, ela nasce com o id da variável newCompanyId. Papel exigido: Administrador geral; os demais recebem 403.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Empresa de Exemplo do Postman\",\n  \"cnpj\": \"11444777000161\",\n  \"admin\": {\n    \"username\": \"postman.empresa\",\n    \"fullName\": \"Administrador da Empresa de Exemplo\",\n    \"password\": \"Exemplo@123\"\n  }\n}",
+              "raw": "{\n  \"name\": \"Empresa de Exemplo do Postman\",\n  \"cnpj\": \"11444777000161\",\n  \"admin\": {\n    \"username\": \"postman.empresa\",\n    \"fullName\": \"Administrador da Empresa de Exemplo\",\n    \"password\": \"Exemplo@123\",\n    \"email\": \"postman.empresa@example.com\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
