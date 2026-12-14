@@ -57,10 +57,19 @@ else
                                 {
                                     <span class="app-chip app-chip-error">Inativo</span>
                                 }
+                                <EmailStatus User="user" />
                             </div>
+                            @if (!string.IsNullOrEmpty(user.Email))
+                            {
+                                <MudText Typo="Typo.body2" Class="app-muted app-user-email">@user.Email</MudText>
+                            }
                         </div>
                         <div class="app-card-actions">
                             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Edit" Color="Color.Secondary" OnClick="() => Edit(user.Id)">Editar</MudButton>
+                            @if (EmailStatus.AwaitingConfirmation(user))
+                            {
+                                <ResendConfirmationButton Username="@user.Username" />
+                            }
                             @if (user.Active)
                             {
                                 <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Block" Color="Color.Warning" OnClick="() => SetActive(user, false)" aria-label="@($"Desativar {user.FullName}")">Desativar</MudButton>

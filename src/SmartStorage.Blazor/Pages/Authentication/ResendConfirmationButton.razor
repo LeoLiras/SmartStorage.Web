@@ -1,0 +1,35 @@
+@inject IAuthService auth
+@inject ShowDialog ShowDialog
+
+<MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.MarkEmailUnread"
+           Disabled="sending" OnClick="Resend" aria-label="@($"Reenviar a confirmação de e-mail de {Username}")">Reenviar confirmação</MudButton>
+
+@code {
+
+    [Parameter, EditorRequired]
+    public string Username { get; set; }
+
+    bool sending;
+
+    // Pela rota anônima do login: ela responde igual exista o usuário ou não (RN-35), então a tela
+    // não afirma que enviou, e o limite de tentativas vale aqui também.
+    private async Task Resend()
+    {
+        sending = true;
+
+        try
+        {
+            await auth.ResendConfirmation(Username);
+
+            await ShowDialog.ShowDialogAsync("Se o e-mail estiver aguardando confirmação, enviamos um link novo. Ele vale 24 horas.", "Reenvio", state: EDialogStates.Success);
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Falha ao reenviar a confirmação.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+}

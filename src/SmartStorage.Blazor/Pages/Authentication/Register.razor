@@ -26,6 +26,13 @@ else
                 <MudItem xs="12">
                     <MudTextField @bind-Value="accountCredentials.Username" T="string" Label="Login" Required="true" RequiredError="O Login é obrigatório!" Variant="Variant.Outlined" />
                 </MudItem>
+                <MudItem xs="12">
+                    @* Obrigatório na API (RF-38): o usuário recebe o link e só entra depois de confirmar. *@
+                    <MudTextField @bind-Value="accountCredentials.Email" T="string" Label="E-mail" InputType="InputType.Email"
+                                  HelperText="O usuário entra depois de confirmar o link."
+                                  Validation="@(new Func<string, string>(EmailPolicy.Validate))" Required="true"
+                                  RequiredError="@EmailPolicy.RequiredMessage" Variant="Variant.Outlined" />
+                </MudItem>
                     <MudItem xs="12" sm="6">
                         <MudTextField @bind-Value="accountCredentials.Password" T="string" Label="Senha" HelperText="@PasswordPolicy.RuleMessage" @ref="pwField1"
                                       InputType="InputType.Password"
@@ -75,6 +82,7 @@ else
                 return;
 
             if (string.IsNullOrWhiteSpace(accountCredentials.Username) 
+                    || string.IsNullOrWhiteSpace(accountCredentials.Email)
                     || string.IsNullOrWhiteSpace(accountCredentials.Password) 
                     || string.IsNullOrWhiteSpace(accountCredentials.Fullname))
                 return;

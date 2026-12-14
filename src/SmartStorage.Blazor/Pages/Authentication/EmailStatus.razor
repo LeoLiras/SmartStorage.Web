@@ -1,0 +1,31 @@
+@using SmartStorage.Shared.VO
+
+@* A situação do e-mail do usuário (RF-38), na conta, na edição e na lista de usuários. *@
+
+@if (string.IsNullOrEmpty(User.Email) && string.IsNullOrEmpty(User.PendingEmail))
+{
+    <span class="app-chip app-chip-neutral">Sem e-mail</span>
+}
+else if (string.IsNullOrEmpty(User.Email) || !User.EmailConfirmed)
+{
+    <span class="app-chip app-chip-warning">E-mail pendente</span>
+}
+else
+{
+    <span class="app-chip app-chip-success">E-mail confirmado</span>
+    @if (!string.IsNullOrEmpty(User.PendingEmail))
+    {
+        <span class="app-chip app-chip-warning" title="@User.PendingEmail">Troca pendente</span>
+    }
+}
+
+@code {
+
+    [Parameter, EditorRequired]
+    public UserAccountVO User { get; set; }
+
+    // Há link a reenviar quando o e-mail do cadastro ainda não foi confirmado ou quando uma troca
+    // espera a confirmação do endereço novo, como confere o resend-confirmation.
+    public static bool AwaitingConfirmation(UserAccountVO user)
+        => !string.IsNullOrEmpty(user.PendingEmail) || (!string.IsNullOrEmpty(user.Email) && !user.EmailConfirmed);
+}

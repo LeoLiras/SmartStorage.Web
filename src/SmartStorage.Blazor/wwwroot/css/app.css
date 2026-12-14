@@ -479,6 +479,18 @@ code {
     margin-top: 16px;
 }
 
+.app-email-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.app-user-email {
+    overflow-wrap: anywhere;
+}
+
 .app-form-narrow {
     max-width: 720px;
 }

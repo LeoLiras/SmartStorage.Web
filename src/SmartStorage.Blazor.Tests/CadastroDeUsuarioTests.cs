@@ -67,6 +67,7 @@ public class CadastroDeUsuarioTests : BunitContext, IAsyncLifetime
     {
         Preenche(cut, "Nome Completo", "Maria Souza");
         Preenche(cut, "Login", "maria");
+        Preenche(cut, "E-mail", "maria@example.com");
         Preenche(cut, "Senha", senha);
         Preenche(cut, "Confirmar Senha", confirmacao);
         cut.FindAll("button").Single(b => b.TextContent.Contains("Cadastrar")).Click();
