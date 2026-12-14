@@ -1,5 +1,6 @@
 using SmartStorage.Shared.Enum;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace SmartStorage.Shared.VO
 {
@@ -12,5 +13,10 @@ namespace SmartStorage.Shared.VO
 
         [EnumDataType(typeof(TipoUsuario), ErrorMessage = "Tipo de usuário inválido.")]
         public TipoUsuario Type { get; set; }
+
+        // Opcional: vazio mantém o e-mail. O novo só vale depois de confirmado (RF-38). Nulo não
+        // vai no JSON, para a tela que não mexe no e-mail mandar o mesmo corpo de antes.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Email { get; set; }
     }
 }

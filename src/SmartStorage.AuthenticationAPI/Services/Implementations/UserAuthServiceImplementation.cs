@@ -158,10 +158,66 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             var user = FindCompanyUser(userId);
 
+            var sendLink = ChangeEmail(user, data.Email);
+
             user.FullName = data.FullName;
             user.UseType = data.Type;
 
-            return _repository.Update(user);
+            return SaveUser(user, sendLink);
+        }
+
+        // Devolve se um link de confirmação novo precisa sair. Vazio mantém o e-mail.
+        private static bool ChangeEmail(User user, string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                return false;
+
+            EnsureEmail(email);
+
+            var address = email.Trim();
+
+            // Voltar ao endereço atual cancela a troca que esperava confirmação.
+            if (string.Equals(address, user.UseEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                user.UsePendingEmail = null;
+                return false;
+            }
+
+            if (string.Equals(address, user.UsePendingEmail, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            // Com o e-mail atual ainda sem confirmação, não há endereço provado a preservar: o novo
+            // o substitui, e o login continua barrado até a confirmação (RN-37). Nos outros casos, o
+            // novo espera a confirmação e o atual, ou a falta dele, continua valendo (RF-38).
+            if (!string.IsNullOrEmpty(user.UseEmail) && !user.UseEmailConfirmed)
+                user.UseEmail = address;
+            else
+                user.UsePendingEmail = address;
+
+            return true;
+        }
+
+        private User SaveUser(User user, bool sendLink)
+        {
+            User saved;
+
+            // A consulta antes de gravar precisaria furar o filtro de empresa; quem barra o e-mail
+            // repetido, confirmado ou à espera de confirmação, são os índices.
+            try
+            {
+                saved = _repository.Update(user);
+            }
+            catch (DbUpdateException ex) when (
+                ex.InnerException?.Message.Contains("UQ_User_email") == true ||
+                ex.InnerException?.Message.Contains("UQ_User_pending_email") == true)
+            {
+                throw new BusinessException(DuplicateEmailMessage);
+            }
+
+            if (sendLink)
+                _userEmail.SendEmailConfirmation(user);
+
+            return saved;
         }
 
         public User SetPassword(long userId, string requesterUsername, UserPasswordVO data)
@@ -235,9 +291,11 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 user.Password = _passwordHasher.Hash(data.NewPassword);
             }
 
+            var sendLink = ChangeEmail(user, data.Email);
+
             user.FullName = data.FullName;
 
-            return _repository.Update(user);
+            return SaveUser(user, sendLink);
         }
 
         public User Update(User user)

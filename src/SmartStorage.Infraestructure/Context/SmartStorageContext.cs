@@ -197,6 +197,10 @@ public partial class SmartStorageContext : DbContext
             // usuários de antes da #29 ficam sem e-mail, e o índice único aceitaria um só nulo.
             entity.HasIndex(e => e.UseEmail, "UQ_User_email").IsUnique().HasFilter("[UseEmail] IS NOT NULL");
 
+            // Dois usuários não esperam a confirmação do mesmo endereço; o que bate com o e-mail
+            // já confirmado de outro é barrado pelo UQ_User_email, na confirmação.
+            entity.HasIndex(e => e.UsePendingEmail, "UQ_User_pending_email").IsUnique().HasFilter("[UsePendingEmail] IS NOT NULL");
+
             entity.Property(e => e.UseEmailConfirmedAt).HasColumnType("datetime2(6)");
         });
 

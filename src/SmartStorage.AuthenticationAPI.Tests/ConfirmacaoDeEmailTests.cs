@@ -318,7 +318,7 @@ public class ConfirmacaoDeEmailTests : IDisposable
         Assert.Equal(JsonValueKind.Null, lista[1].GetProperty("email").ValueKind);
         Assert.False(lista[1].GetProperty("emailConfirmed").GetBoolean());
         Assert.Equal(
-            ["active", "email", "emailConfirmed", "fullName", "id", "links", "type", "username"],
+            ["active", "email", "emailConfirmed", "fullName", "id", "links", "pendingEmail", "type", "username"],
             lista[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         Assert.DoesNotContain("refresh-secreto", json);
     }

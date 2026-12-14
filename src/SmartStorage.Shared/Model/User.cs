@@ -54,4 +54,10 @@ public class User : BaseEntity
 
     [Column("UseEmailConfirmedAt")]
     public DateTime? UseEmailConfirmedAt { get; set; }
+
+    // O endereço novo de uma troca, à espera da confirmação: até lá, o UseEmail continua valendo
+    // (RF-38).
+    [Column("UsePendingEmail")]
+    [StringLength(254)]
+    public string UsePendingEmail { get; set; }
 }

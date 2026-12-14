@@ -23,6 +23,9 @@ namespace SmartStorage.Shared.VO
 
         public bool EmailConfirmed { get; set; }
 
+        // O endereço novo de uma troca que ainda espera a confirmação; nulo sem troca em curso.
+        public string PendingEmail { get; set; }
+
         public List<HyperMediaLink> Links { get; set; } = new List<HyperMediaLink>();
 
         public static UserAccountVO Parse(User origin)
@@ -38,7 +41,8 @@ namespace SmartStorage.Shared.VO
                 Type = origin.UseType,
                 Active = origin.UseActive,
                 Email = origin.UseEmail,
-                EmailConfirmed = origin.UseEmailConfirmed
+                EmailConfirmed = origin.UseEmailConfirmed,
+                PendingEmail = origin.UsePendingEmail
             };
         }
 

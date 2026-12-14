@@ -260,7 +260,14 @@ que for abandonada deixa o número sem uso.
   `IgnoreQueryFilters()`, e o `forgot-password`, que aceita o usuário ou o
   e-mail, acha pelo e-mail do mesmo jeito, porque ele é único no sistema todo
   e a resposta é a mesma exista o usuário ou não; o e-mail repetido é
-  recusado só pelo índice, sem consulta que fure o filtro
+  recusado só pelo índice, sem consulta que fure o filtro. A troca de e-mail
+  vai pelo `email` opcional do `update-credentials` e do `my-account`: o
+  endereço novo espera em `UsePendingEmail`, com índice único próprio, e
+  recebe o link, e a confirmação o passa para o `UseEmail`, com o
+  `UQ_User_email` barrando o que outro usuário confirmou antes (RF-38). Quem
+  tem o e-mail ainda sem confirmação o troca direto, porque não há endereço
+  provado a preservar; quem não tem e-mail recebe o novo como pendente e
+  continua entrando. O `resend-confirmation` também reenvia o link da troca
 - D-39: o limite de tentativas usa o `AddRateLimiter` do próprio ASP.NET
   Core, sem pacote novo: cinco tentativas por minuto por IP, somando os
   quatro endpoints anônimos, e o excesso responde 429 com o texto puro
@@ -389,8 +396,8 @@ Mudanças:
   `ComDateRegister`, `ComActive`); `UseComId`, `ProComId`, `SheComId`,
   `EmpComId` e `InvComId`; índices únicos compostos com a empresa;
   `TipoUsuario.AdministradorGeral = 2`
-- #29: `UseEmail`, `UseEmailConfirmed`, `UseEmailConfirmedAt` e a tabela
-  `UserToken`
+- #29: `UseEmail`, `UseEmailConfirmed`, `UseEmailConfirmedAt`,
+  `UsePendingEmail` (único quando preenchido) e a tabela `UserToken`
 - #31: nenhuma coluna nova; muda só a regra do `UseRefreshTokenExpiryTime`
 
 ## Contratos
@@ -409,7 +416,8 @@ Entram ou mudam:
 - #28: `/api/companies/v1` (lista, busca, cadastro, edição e
   `PATCH {id}/active`)
 - #29: `confirm-email`, `resend-confirmation`, `forgot-password` e
-  `reset-password`, anônimos
+  `reset-password`, anônimos; `email` opcional no `UserUpdateVO` e no
+  `MyAccountUpdateVO`, e `pendingEmail` no `UserAccountVO`
 - #39: sai `POST /api/storage/email/v1/new-product`
 - #40: `/api/companies/v1/{companyId}/admins`
 - #13: `?code=` em `GET /api/storage/products/v1`

@@ -855,6 +855,11 @@ namespace SmartStorage_API.Migrations
                         .HasColumnType("datetime2(6)")
                         .HasColumnName("UseEmailConfirmedAt");
 
+                    b.Property<string>("UsePendingEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .HasColumnName("UsePendingEmail");
+
                     b.Property<Guid>("UseSessionStamp")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
@@ -882,6 +887,10 @@ namespace SmartStorage_API.Migrations
                     b.HasIndex(new[] { "UseEmail" }, "UQ_User_email")
                         .IsUnique()
                         .HasFilter("[UseEmail] IS NOT NULL");
+
+                    b.HasIndex(new[] { "UsePendingEmail" }, "UQ_User_pending_email")
+                        .IsUnique()
+                        .HasFilter("[UsePendingEmail] IS NOT NULL");
 
                     b.ToTable("User", "dbo", t =>
                         {

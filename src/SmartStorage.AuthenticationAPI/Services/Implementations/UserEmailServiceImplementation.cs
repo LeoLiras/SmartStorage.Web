@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SmartStorage.AuthenticationAPI.Contract;
 using SmartStorage.AuthenticationAPI.Repositories;
 using SmartStorage.MessageBus;
@@ -62,7 +63,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             Publish(new EmailConfirmationVO
             {
                 FullName = user.FullName,
-                Email = user.UseEmail,
+                // Numa troca, o link vai para o endereço novo; o atual continua valendo até lá.
+                Email = string.IsNullOrEmpty(user.UsePendingEmail) ? user.UseEmail : user.UsePendingEmail,
                 Link = _links.ConfirmEmail(token)
             }, EmailConfirmationVO.QueueName, "de confirmação", user.Id);
         }
@@ -79,10 +81,25 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             var user = _users.FindUserTokenOwner(token.UtkUseId)
                 ?? throw new BusinessException(InvalidLinkMessage);
 
+            // Só o link mais recente vale, então o da troca é o do endereço pendente.
+            if (!string.IsNullOrEmpty(user.UsePendingEmail))
+            {
+                user.UseEmail = user.UsePendingEmail;
+                user.UsePendingEmail = null;
+            }
+
             user.UseEmailConfirmed = true;
             user.UseEmailConfirmedAt = _clock.GetLocalNow().DateTime;
 
-            _users.Update(user);
+            // O endereço novo pode ter sido confirmado por outro usuário enquanto esperava.
+            try
+            {
+                _users.Update(user);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UQ_User_email") == true)
+            {
+                throw new BusinessException(UserAuthServiceImplementation.DuplicateEmailMessage);
+            }
         }
 
         public void ResendEmailConfirmation(ResendConfirmationVO data)
@@ -92,10 +109,13 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             var user = _users.FindByUsername(data.Username);
 
+            // Há link a reenviar com uma troca à espera ou com o e-mail do cadastro sem confirmação.
+            var awaitingConfirmation = !string.IsNullOrEmpty(user?.UsePendingEmail) ||
+                (!string.IsNullOrEmpty(user?.UseEmail) && !user.UseEmailConfirmed);
+
             if (user is null ||
                 !user.UseActive ||
-                string.IsNullOrEmpty(user.UseEmail) ||
-                user.UseEmailConfirmed ||
+                !awaitingConfirmation ||
                 !_users.IsCompanyActive(user.UseComId) ||
                 ReachedHourlyEmailLimit(user))
                 return;
