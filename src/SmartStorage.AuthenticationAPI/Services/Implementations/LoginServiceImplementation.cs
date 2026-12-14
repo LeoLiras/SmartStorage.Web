@@ -47,6 +47,11 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             if (!_userAuthService.IsCompanyActive(user.UseComId))
                 throw new BusinessException("Empresa inativa.");
 
+            // Depois da empresa, porque confirmar o e-mail não adiantaria com ela fechada. Quem não
+            // tem e-mail, cadastrado antes da #29, continua entrando (RN-37).
+            if (!string.IsNullOrEmpty(user.UseEmail) && !user.UseEmailConfirmed)
+                throw new BusinessException("E-mail não confirmado.");
+
             return GenerateToken(user, DateTime.Now.AddHours(_configurations.SessionHours));
         }
 

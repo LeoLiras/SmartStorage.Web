@@ -2166,6 +2166,13 @@ def _email_de(username):
     return "%s@example.com" % username.lower()
 
 
+def _confirma_email(username):
+    """O login recusa e-mail pendente (RN-37), e o example.com nao recebe o link: confirmado no
+    banco, como o seed, para o caso entrar com o usuario que acabou de cadastrar."""
+    sql("UPDATE dbo.[User] SET UseEmailConfirmed=1, UseEmailConfirmedAt=GETDATE() WHERE UseUsername = '%s'"
+        % username.replace("'", "''"))
+
+
 def _apaga_usuarios_de_teste():
     """So existe usuario do CT-54 no banco se a regra regredir; ele nunca movimenta
     estoque, entao a FK do ledger nao impede apaga-lo."""
@@ -2328,6 +2335,7 @@ def ct57(ctx):
             raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
                        % (status, _mensagem(corpo)))
         usuario = id_do_usuario(username)
+        _confirma_email(username)
 
         status, token, refresh = _entra_com_refresh(username)
         if status != 200:
@@ -2493,6 +2501,7 @@ def _abre_outra_empresa(ctx, codigo, cnpj):
         raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s" % (status, _mensagem(corpo)))
     usuario = id_do_usuario(username)
     sql("UPDATE dbo.[User] SET UseComId=%d WHERE id=%d" % (empresa, usuario))
+    _confirma_email(username)
 
     outra = copy.copy(ctx)
     outra.token, outra.usuario = entrar(username, _SENHA_EMPRESA), usuario
@@ -2574,6 +2583,7 @@ def ct59(ctx):
             "vendas": ("/api/storage/sales/v1", "/api/storage/sales/v1/%d", venda),
             "usuarios": ("/api/auth/v1", "/api/auth/v1/%d", usuario),
         }
+        _confirma_email(username)
         token_outra = entrar(username, _SENHA_EMPRESA)
         for entidade, (lista, detalhe, alvo) in da_outra.items():
             # A empresa padrao nao ve o da outra, nem na lista nem pelo id.
@@ -2629,6 +2639,7 @@ def ct60(ctx):
             raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s"
                        % (status, _mensagem(corpo)))
         sql("UPDATE dbo.[User] SET UseComId=%d WHERE id=%d" % (empresa, id_do_usuario(username)))
+        _confirma_email(username)
         token = entrar(username, _SENHA_EMPRESA)
 
         def cria(caminho, corpo):
@@ -3254,6 +3265,7 @@ def ct66(ctx):
                 "a empresa nao nasceu so com o administrador dela", str(usuarios))
 
         # O administrador novo entra e so ve o que e da empresa dele.
+        _confirma_email(username)
         token = entrar(username, _SENHA_EMPRESA)
         _, colaboradores = http("GET", "/api/storage/employees/v1", token=token)
         R.exige([c["name"] for c in colaboradores] == [COLABORADOR_PADRAO],
