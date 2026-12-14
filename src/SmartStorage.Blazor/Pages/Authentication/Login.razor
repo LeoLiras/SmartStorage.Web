@@ -21,7 +21,23 @@
             <MudTextField @bind-Value="user.Username" T="string" Label="Login" Required="true" RequiredError="Insira o Login" Immediate="true" Variant="Variant.Outlined" />
             <MudTextField @bind-Value="user.Password" T="string" Label="Senha" InputType="InputType.Password" RequiredError="Insira a Senha" Required="true" Immediate="true" Variant="Variant.Outlined" />
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large">Entrar</MudButton>
+            <MudLink Href="user/forgot-password" Typo="Typo.body2" Class="app-auth-link">Esqueci minha senha</MudLink>
         </form>
+
+        @if (pendingUsername is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="app-auth-alert">
+                <MudText Typo="Typo.body2">Seu e-mail ainda não foi confirmado. Use o link que enviamos ou peça outro.</MudText>
+                @if (resendMessage is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-2">@resendMessage</MudText>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Class="mt-1" Disabled="resending" OnClick="ResendConfirmation">Reenviar e-mail de confirmação</MudButton>
+                }
+            </MudAlert>
+        }
     }
 </section>
 
@@ -32,6 +48,16 @@
     UserVO user = new();
 
     bool loading = false;
+
+    // A mensagem da API, comparada para trocar o diálogo pelo reenvio da confirmação (RN-37).
+    const string PendingEmailMessage = "E-mail não confirmado.";
+
+    // O login recusado por e-mail pendente: o reenvio vai para ele, mesmo que o campo mude depois.
+    string pendingUsername;
+
+    string resendMessage;
+
+    bool resending;
 
     #endregion
 
@@ -45,6 +71,8 @@
                 return;
 
             loading = true;
+            pendingUsername = null;
+            resendMessage = null;
 
             await auth.Login(user);
 
@@ -53,6 +81,10 @@
             await ShowDialog.ShowDialogAsync("Login realizado com sucesso.", "Sucesso", "/", EDialogStates.Success);
 
             StateHasChanged();
+        }
+        catch (ApiException ex) when (ex.Message == PendingEmailMessage)
+        {
+            pendingUsername = user.Username;
         }
         catch (ApiException ex)
         {
@@ -76,6 +108,27 @@
         finally
         {
             loading = false;
+        }
+    }
+
+    private async Task ResendConfirmation()
+    {
+        resending = true;
+
+        try
+        {
+            await auth.ResendConfirmation(pendingUsername);
+
+            // A API responde igual exista o usuário ou não (RN-35), e a tela também.
+            resendMessage = "Se houver um e-mail aguardando confirmação, enviamos um link novo. Ele vale 24 horas.";
+        }
+        catch (ApiException ex)
+        {
+            resendMessage = ex.Message;
+        }
+        finally
+        {
+            resending = false;
         }
     }
 

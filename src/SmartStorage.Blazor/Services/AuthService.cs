@@ -215,5 +215,35 @@ namespace SmartStorage.Blazor.Services
                 throw;
             }
         }
+
+        // Os quatro abaixo são anônimos: respondem 204, e a recusa (link inválido, regra de senha,
+        // limite de tentativas) chega como ApiException com o texto da API.
+        public async Task ConfirmEmail(string token)
+        {
+            var response = await http.PostAsJsonAsync($"{BasePath}/confirm-email", new ConfirmEmailVO { Token = token });
+
+            await response.EnsureApiSuccessAsync();
+        }
+
+        public async Task ResendConfirmation(string username)
+        {
+            var response = await http.PostAsJsonAsync($"{BasePath}/resend-confirmation", new ResendConfirmationVO { Username = username });
+
+            await response.EnsureApiSuccessAsync();
+        }
+
+        public async Task ForgotPassword(string login)
+        {
+            var response = await http.PostAsJsonAsync($"{BasePath}/forgot-password", new ForgotPasswordVO { Login = login });
+
+            await response.EnsureApiSuccessAsync();
+        }
+
+        public async Task ResetPassword(string token, string newPassword)
+        {
+            var response = await http.PostAsJsonAsync($"{BasePath}/reset-password", new ResetPasswordVO { Token = token, NewPassword = newPassword });
+
+            await response.EnsureApiSuccessAsync();
+        }
     }
 }

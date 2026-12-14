@@ -1,0 +1,71 @@
+@page "/user/confirm-email"
+@attribute [AllowAnonymous]
+
+@inject IAuthService auth
+
+<PageTitle>Confirmar e-mail</PageTitle>
+
+<section class="app-panel app-auth">
+    <Brand />
+    <div>
+        <MudText Typo="Typo.h5" Class="app-page-title">Confirmar e-mail</MudText>
+    </div>
+
+    @if (confirming)
+    {
+        <Loading Message="Confirmando o e-mail..." Shape="ELoadingShape.Form"></Loading>
+    }
+    else if (error is null)
+    {
+        <MudAlert Severity="Severity.Success" Variant="Variant.Outlined">E-mail confirmado. Você já pode entrar.</MudAlert>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@error</MudAlert>
+        <MudText Typo="Typo.body2" Class="app-muted">Para receber um link novo, tente entrar e use o reenvio da confirmação.</MudText>
+    }
+
+    @if (!confirming)
+    {
+        <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large">Ir para o login</MudButton>
+    }
+</section>
+
+@code {
+
+    #region Properties
+
+    [SupplyParameterFromQuery(Name = "token")]
+    public string Token { get; set; }
+
+    bool confirming = true;
+
+    string error;
+
+    #endregion
+
+    #region Methods
+
+    // Confirma ao abrir: o link do e-mail é o próprio pedido, sem botão a clicar.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(Token))
+                error = "Link inválido ou vencido.";
+            else
+                await auth.ConfirmEmail(Token);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            confirming = false;
+        }
+    }
+
+    #endregion
+
+}

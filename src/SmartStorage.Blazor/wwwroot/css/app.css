@@ -470,6 +470,15 @@ code {
     gap: 16px;
 }
 
+.app-auth-link {
+    justify-self: center;
+    text-align: center;
+}
+
+.app-auth-alert {
+    margin-top: 16px;
+}
+
 .app-form-narrow {
     max-width: 720px;
 }
