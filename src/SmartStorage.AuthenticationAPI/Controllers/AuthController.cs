@@ -199,5 +199,24 @@ namespace SmartStorage.AuthenticationAPI.Controllers
             return NoContent();
         }
 
+        // 204 sempre, exista o usuário ou não (RN-35).
+        [HttpPost("forgot-password")]
+        [AllowAnonymous]
+        public IActionResult ForgotPassword([FromBody] ForgotPasswordVO data)
+        {
+            _userEmailService.ForgotPassword(data);
+
+            return NoContent();
+        }
+
+        [HttpPost("reset-password")]
+        [AllowAnonymous]
+        public IActionResult ResetPassword([FromBody] ResetPasswordVO data)
+        {
+            _userEmailService.ResetPassword(data);
+
+            return NoContent();
+        }
+
     }
 }

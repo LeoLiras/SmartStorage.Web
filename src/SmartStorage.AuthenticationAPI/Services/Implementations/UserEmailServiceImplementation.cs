@@ -23,6 +23,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         private readonly IRabbitMQMessageSender _sender;
 
+        private readonly IPasswordHasher _passwordHasher;
+
         private readonly TimeProvider _clock;
 
         private readonly ILogger<UserEmailServiceImplementation> _logger;
@@ -36,6 +38,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             IUserTokenService tokens,
             IFrontendLinks links,
             IRabbitMQMessageSender sender,
+            IPasswordHasher passwordHasher,
             TimeProvider clock,
             ILogger<UserEmailServiceImplementation> logger)
         {
@@ -43,6 +46,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             _tokens = tokens;
             _links = links;
             _sender = sender;
+            _passwordHasher = passwordHasher;
             _clock = clock;
             _logger = logger;
         }
@@ -55,22 +59,12 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
         {
             var token = _tokens.IssueUserToken(user.Id, TipoTokenUsuario.ConfirmacaoEmail);
 
-            var message = new EmailConfirmationVO
+            Publish(new EmailConfirmationVO
             {
                 FullName = user.FullName,
                 Email = user.UseEmail,
                 Link = _links.ConfirmEmail(token)
-            };
-
-            try
-            {
-                _sender.SendMessage(message, EmailConfirmationVO.QueueName);
-            }
-            catch (Exception ex)
-            {
-                // Sem o link nem o endereço no log: o link carrega o token.
-                _logger.LogError(ex, "Falha ao publicar o e-mail de confirmação do usuário {UserId}.", user.Id);
-            }
+            }, EmailConfirmationVO.QueueName, "de confirmação", user.Id);
         }
 
         public void ConfirmEmail(ConfirmEmailVO data)
@@ -106,6 +100,84 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 return;
 
             SendEmailConfirmation(user);
+        }
+
+        public void ForgotPassword(ForgotPasswordVO data)
+        {
+            var login = data?.Login?.Trim();
+
+            if (string.IsNullOrEmpty(login))
+                return;
+
+            // Pelo username primeiro, porque é o que o login usa; o e-mail é para quem o esqueceu.
+            var user = _users.FindByUsername(login) ?? _users.FindByEmail(login);
+
+            // Sem e-mail confirmado, o link iria para um endereço que ninguém provou ter; essa
+            // pessoa continua dependendo do administrador. Os cinco casos respondem igual (RN-35).
+            if (user is null ||
+                !user.UseActive ||
+                string.IsNullOrEmpty(user.UseEmail) ||
+                !user.UseEmailConfirmed ||
+                !_users.IsCompanyActive(user.UseComId))
+                return;
+
+            // O IssueUserToken invalida o link de redefinição pedido antes.
+            var token = _tokens.IssueUserToken(user.Id, TipoTokenUsuario.RedefinicaoSenha);
+
+            Publish(new PasswordResetVO
+            {
+                FullName = user.FullName,
+                Email = user.UseEmail,
+                Link = _links.ResetPassword(token)
+            }, PasswordResetVO.QueueName, "de redefinição de senha", user.Id);
+        }
+
+        public void ResetPassword(ResetPasswordVO data)
+        {
+            // Conferido antes de usar: a senha recusada não gasta o link, e a pessoa tenta outra.
+            var token = _tokens.FindValidUserToken(data?.Token, TipoTokenUsuario.RedefinicaoSenha)
+                ?? throw new BusinessException(InvalidLinkMessage);
+
+            var user = _users.FindUserTokenOwner(token.UtkUseId);
+
+            // Desativado ou de empresa desativada depois do pedido: o link deixa de valer.
+            if (user is null || !user.UseActive || !_users.IsCompanyActive(user.UseComId))
+                throw new BusinessException(InvalidLinkMessage);
+
+            UserAuthServiceImplementation.EnsureNewPassword(_passwordHasher, user, data.NewPassword);
+
+            // De dois envios do mesmo link ao mesmo tempo, só um usa o token.
+            if (_tokens.ConsumeUserToken(data.Token, TipoTokenUsuario.RedefinicaoSenha) is null)
+                throw new BusinessException(InvalidLinkMessage);
+
+            user.Password = _passwordHasher.Hash(data.NewPassword);
+
+            // Quem tinha a senha antiga não continua logado com ela (RF-46).
+            UserAuthServiceImplementation.EndSessions(user);
+
+            _users.Update(user);
+
+            // Para quem não pediu a troca saber que ela aconteceu.
+            Publish(new PasswordChangedVO
+            {
+                FullName = user.FullName,
+                Email = user.UseEmail,
+                ChangedAt = _clock.GetLocalNow().DateTime
+            }, PasswordChangedVO.QueueName, "de senha alterada", user.Id);
+        }
+
+        // Falha ao publicar só vai para o log: o que o e-mail avisa já foi gravado.
+        private void Publish(BaseMessage message, string queueName, string kind, long userId)
+        {
+            try
+            {
+                _sender.SendMessage(message, queueName);
+            }
+            catch (Exception ex)
+            {
+                // Sem o link nem o endereço no log: o link carrega o token.
+                _logger.LogError(ex, "Falha ao publicar o e-mail {Kind} do usuário {UserId}.", kind, userId);
+            }
         }
 
         #endregion

@@ -14,9 +14,17 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
             return _context.Users.IgnoreQueryFilters().SingleOrDefault(u => u.Username == username);
         }
 
+        // Sem o filtro de empresa, como o FindByUsername: o "Esqueci minha senha" chega sem login,
+        // e o e-mail também é único no sistema todo (UQ_User_email). Só o forgot-password a usa, e
+        // a resposta dele é a mesma exista o usuário ou não (RN-35).
+        public User FindByEmail(string email)
+        {
+            return _context.Users.IgnoreQueryFilters().SingleOrDefault(u => u.UseEmail == email);
+        }
+
         // Sem o filtro de empresa, como o FindByUsername: o link do e-mail é usado sem login, então
-        // sem empresa. Só pode ser chamado com o id de um token já consumido (válido, do tipo certo
-        // e no prazo), que é o que prova quem é o usuário, como a senha no login.
+        // sem empresa. Só pode ser chamado com o id de um token válido (do tipo certo, no prazo e
+        // ainda não usado), que é o que prova quem é o usuário, como a senha no login.
         public User FindUserTokenOwner(long userId)
         {
             return _context.Users.IgnoreQueryFilters().SingleOrDefault(u => u.Id == userId);

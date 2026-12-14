@@ -91,12 +91,13 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 throw new BusinessException(reason);
         }
 
-        private void EnsureNewPassword(User user, string newPassword)
+        // Estático e interno, como o EnsureEmail, porque o reset-password do link também troca a senha.
+        internal static void EnsureNewPassword(IPasswordHasher passwordHasher, User user, string newPassword)
         {
             EnsurePasswordPolicy(newPassword);
 
             // Pelo hash, porque a senha atual só existe como hash no banco.
-            if (_passwordHasher.Verify(newPassword, user.Password))
+            if (passwordHasher.Verify(newPassword, user.Password))
                 throw new BusinessException(SamePasswordMessage);
         }
 
@@ -176,7 +177,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             if (user.Username == requesterUsername)
                 throw new BusinessException("Para alterar a própria senha, use a sua conta.");
 
-            EnsureNewPassword(user, data.NewPassword);
+            EnsureNewPassword(_passwordHasher, user, data.NewPassword);
 
             user.Password = _passwordHasher.Hash(data.NewPassword);
 
@@ -209,7 +210,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         // O carimbo novo derruba o access token na próxima requisição; sem o refresh token,
         // a sessão também não renova.
-        private static void EndSessions(User user)
+        internal static void EndSessions(User user)
         {
             user.UseSessionStamp = Guid.NewGuid();
             user.RefreshToken = null;
@@ -229,7 +230,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             if (!string.IsNullOrWhiteSpace(data.NewPassword))
             {
-                EnsureNewPassword(user, data.NewPassword);
+                EnsureNewPassword(_passwordHasher, user, data.NewPassword);
 
                 user.Password = _passwordHasher.Hash(data.NewPassword);
             }

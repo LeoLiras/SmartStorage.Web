@@ -17,5 +17,16 @@ namespace SmartStorage.AuthenticationAPI.Services
         /// Não devolve nada nem lança: a resposta é a mesma exista o usuário ou não (RN-35).
         /// </summary>
         void ResendEmailConfirmation(ResendConfirmationVO data);
+
+        /// <summary>
+        /// Manda o link de redefinição só a quem tem e-mail confirmado. Não devolve nada nem lança:
+        /// a resposta é a mesma exista o usuário ou não (RN-35).
+        /// </summary>
+        void ForgotPassword(ForgotPasswordVO data);
+
+        /// <summary>
+        /// Troca a senha pelo link, encerra as sessões abertas e avisa por e-mail (RF-39, RF-46).
+        /// </summary>
+        void ResetPassword(ResetPasswordVO data);
     }
 }

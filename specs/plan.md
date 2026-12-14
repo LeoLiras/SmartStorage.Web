@@ -256,8 +256,10 @@ que for abandonada deixa o número sem uso.
   troca o `UseSessionStamp` além de zerar o refresh token, para a sessão cair
   na hora (RF-39, RF-46). O e-mail é obrigatório também no primeiro
   administrador da empresa nova. O link é usado sem login, então sem empresa
-  na requisição: o dono do token já consumido é achado pelo id com
-  `IgnoreQueryFilters()`, e o e-mail repetido, único no sistema todo, é
+  na requisição: o dono do token válido é achado pelo id com
+  `IgnoreQueryFilters()`, e o `forgot-password`, que aceita o usuário ou o
+  e-mail, acha pelo e-mail do mesmo jeito, porque ele é único no sistema todo
+  e a resposta é a mesma exista o usuário ou não; o e-mail repetido é
   recusado só pelo índice, sem consulta que fure o filtro
 - D-39: o limite de tentativas usa o `AddRateLimiter` do próprio ASP.NET
   Core, sem pacote novo; o Mailpit é só uma imagem de desenvolvimento
@@ -280,7 +282,8 @@ que for abandonada deixa o número sem uso.
   a busca de usuário pelo username o usa: o login, o refresh, a checagem da
   sessão e a conferência de username repetido rodam antes de haver empresa na
   requisição, e o username é único no sistema todo (RN-31); e, pela D-38, a
-  do dono de um token de e-mail já consumido
+  do dono de um token de e-mail válido e a do usuário pelo e-mail no
+  `forgot-password`
 
 ### IA (#27, #5)
 - D-42: o provedor fica atrás do `IChatClient` (`Microsoft.Extensions.AI`),

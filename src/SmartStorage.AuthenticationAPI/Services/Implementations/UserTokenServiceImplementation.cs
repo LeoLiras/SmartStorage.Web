@@ -49,18 +49,25 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return token;
         }
 
-        public UserToken? ConsumeUserToken(string token, TipoTokenUsuario type)
+        public UserToken? FindValidUserToken(string token, TipoTokenUsuario type)
         {
             if (string.IsNullOrWhiteSpace(token))
                 return null;
 
             var stored = _repository.FindUserTokenByHash(Hash(token));
-            var now = Now();
 
-            if (stored is null || stored.UtkType != type || stored.UtkUsedAt is not null || stored.UtkExpiresAt <= now)
+            if (stored is null || stored.UtkType != type || stored.UtkUsedAt is not null || stored.UtkExpiresAt <= Now())
                 return null;
 
-            if (!_repository.MarkUserTokenUsed(stored.UtkId, now))
+            return stored;
+        }
+
+        public UserToken? ConsumeUserToken(string token, TipoTokenUsuario type)
+        {
+            var stored = FindValidUserToken(token, type);
+            var now = Now();
+
+            if (stored is null || !_repository.MarkUserTokenUsed(stored.UtkId, now))
                 return null;
 
             stored.UtkUsedAt = now;

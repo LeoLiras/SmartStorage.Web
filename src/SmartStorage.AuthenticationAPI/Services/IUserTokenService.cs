@@ -12,6 +12,12 @@ namespace SmartStorage.AuthenticationAPI.Services
         string IssueUserToken(long userId, TipoTokenUsuario type);
 
         /// <summary>
+        /// Confere o token do link sem usá-lo, nas mesmas condições do <see cref="ConsumeUserToken"/>:
+        /// para a recusa da senha nova não gastar o link.
+        /// </summary>
+        UserToken? FindValidUserToken(string token, TipoTokenUsuario type);
+
+        /// <summary>
         /// Usa o token do link: devolve o registro, já marcado como usado, ou nulo se ele não
         /// existe, é de outro tipo, venceu ou já foi usado. Os quatro casos devolvem o mesmo
         /// nulo, para a resposta não contar qual deles foi.
