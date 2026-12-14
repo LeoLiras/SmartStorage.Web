@@ -96,7 +96,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 !user.UseActive ||
                 string.IsNullOrEmpty(user.UseEmail) ||
                 user.UseEmailConfirmed ||
-                !_users.IsCompanyActive(user.UseComId))
+                !_users.IsCompanyActive(user.UseComId) ||
+                ReachedHourlyEmailLimit(user))
                 return;
 
             SendEmailConfirmation(user);
@@ -118,7 +119,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 !user.UseActive ||
                 string.IsNullOrEmpty(user.UseEmail) ||
                 !user.UseEmailConfirmed ||
-                !_users.IsCompanyActive(user.UseComId))
+                !_users.IsCompanyActive(user.UseComId) ||
+                ReachedHourlyEmailLimit(user))
                 return;
 
             // O IssueUserToken invalida o link de redefinição pedido antes.
@@ -164,6 +166,17 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 Email = user.UseEmail,
                 ChangedAt = _clock.GetLocalNow().DateTime
             }, PasswordChangedVO.QueueName, "de senha alterada", user.Id);
+        }
+
+        // O e-mail a mais não sai, mas a resposta continua a mesma, para o limite não contar quem
+        // existe (RN-35).
+        private bool ReachedHourlyEmailLimit(User user)
+        {
+            if (!_tokens.ReachedHourlyEmailLimit(user.Id))
+                return false;
+
+            _logger.LogWarning("Limite de e-mails por hora atingido pelo usuário {UserId}.", user.Id);
+            return true;
         }
 
         // Falha ao publicar só vai para o log: o que o e-mail avisa já foi gravado.

@@ -12,5 +12,7 @@ namespace SmartStorage.AuthenticationAPI.Repositories
         bool MarkUserTokenUsed(long tokenId, DateTime usedAt);
 
         void InvalidateUserTokens(long userId, TipoTokenUsuario type, DateTime at);
+
+        int CountUserTokensSince(long userId, DateTime since);
     }
 }

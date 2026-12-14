@@ -37,6 +37,8 @@ builder.Services.AddSingleton<IFrontendLinks>(new FrontendLinks(builder.Configur
 // Os e-mails de confirmação e de senha vão pela fila, sem esperar o SMTP (RF-40).
 builder.Services.AddRabbitMQSender(builder.Configuration);
 
+builder.Services.AddAnonymousRateLimit();
+
 builder.Services.AddPolicyConfig("Blazor", ["https://localhost:4480"]);
 builder.Services.AddAuthConfiguration(builder.Configuration);
 
@@ -57,6 +59,9 @@ app.UseCors("Blazor");
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+// Depois do UseRouting do UseApiDefaults, porque a política vai por endpoint ([EnableRateLimiting]).
+app.UseRateLimiter();
 
 app.MapControllers();
 

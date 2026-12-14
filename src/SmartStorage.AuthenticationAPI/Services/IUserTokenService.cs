@@ -18,6 +18,12 @@ namespace SmartStorage.AuthenticationAPI.Services
         UserToken? FindValidUserToken(string token, TipoTokenUsuario type);
 
         /// <summary>
+        /// Se o usuário já recebeu o máximo de links na última hora, somando confirmação e
+        /// redefinição (RN-35).
+        /// </summary>
+        bool ReachedHourlyEmailLimit(long userId);
+
+        /// <summary>
         /// Usa o token do link: devolve o registro, já marcado como usado, ou nulo se ele não
         /// existe, é de outro tipo, venceu ou já foi usado. Os quatro casos devolvem o mesmo
         /// nulo, para a resposta não contar qual deles foi.

@@ -38,5 +38,11 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
                 .Where(t => t.UtkUseId == userId && t.UtkType == type && t.UtkUsedAt == null)
                 .ExecuteUpdate(s => s.SetProperty(t => t.UtkUsedAt, at));
         }
+
+        // Todos os tipos: cada token gerado é um e-mail enviado ao usuário.
+        public int CountUserTokensSince(long userId, DateTime since)
+        {
+            return _context.UserTokens.Count(t => t.UtkUseId == userId && t.UtkCreatedAt > since);
+        }
     }
 }

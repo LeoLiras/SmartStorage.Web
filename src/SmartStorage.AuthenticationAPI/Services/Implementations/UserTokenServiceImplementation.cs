@@ -15,6 +15,8 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         public const int TokenBytes = 32;
 
+        public const int MaxEmailsPerHour = 3;
+
         // RF-38 e RF-39: a confirmação do e-mail vale 24 horas, e a redefinição da senha, 30 minutos.
         public static TimeSpan Validity(TipoTokenUsuario type) => type switch
         {
@@ -74,6 +76,10 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
             return stored;
         }
+
+        // Pelo banco, e não pelo rate limiter: vale para qualquer IP e depois de reiniciar o serviço.
+        public bool ReachedHourlyEmailLimit(long userId)
+            => _repository.CountUserTokensSince(userId, Now().AddHours(-1)) >= MaxEmailsPerHour;
 
         // Hora local, como o resto do banco: os containers rodam em America/Sao_Paulo.
         private DateTime Now() => _clock.GetLocalNow().DateTime;

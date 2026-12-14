@@ -1,6 +1,8 @@
 ﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SmartStorage.AuthenticationAPI.Utils;
 using SmartStorage.AuthenticationAPI.Services;
 using SmartStorage.Shared.Auth;
 using SmartStorage.Shared.VO;
@@ -182,6 +184,7 @@ namespace SmartStorage.AuthenticationAPI.Controllers
 
         [HttpPost("confirm-email")]
         [AllowAnonymous]
+        [EnableRateLimiting(AnonymousRateLimit.PolicyName)]
         public IActionResult ConfirmEmail([FromBody] ConfirmEmailVO data)
         {
             _userEmailService.ConfirmEmail(data);
@@ -192,6 +195,7 @@ namespace SmartStorage.AuthenticationAPI.Controllers
         // 204 sempre, exista o usuário ou não (RN-35).
         [HttpPost("resend-confirmation")]
         [AllowAnonymous]
+        [EnableRateLimiting(AnonymousRateLimit.PolicyName)]
         public IActionResult ResendConfirmation([FromBody] ResendConfirmationVO data)
         {
             _userEmailService.ResendEmailConfirmation(data);
@@ -202,6 +206,7 @@ namespace SmartStorage.AuthenticationAPI.Controllers
         // 204 sempre, exista o usuário ou não (RN-35).
         [HttpPost("forgot-password")]
         [AllowAnonymous]
+        [EnableRateLimiting(AnonymousRateLimit.PolicyName)]
         public IActionResult ForgotPassword([FromBody] ForgotPasswordVO data)
         {
             _userEmailService.ForgotPassword(data);
@@ -211,6 +216,7 @@ namespace SmartStorage.AuthenticationAPI.Controllers
 
         [HttpPost("reset-password")]
         [AllowAnonymous]
+        [EnableRateLimiting(AnonymousRateLimit.PolicyName)]
         public IActionResult ResetPassword([FromBody] ResetPasswordVO data)
         {
             _userEmailService.ResetPassword(data);

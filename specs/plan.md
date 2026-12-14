@@ -262,7 +262,15 @@ que for abandonada deixa o número sem uso.
   e a resposta é a mesma exista o usuário ou não; o e-mail repetido é
   recusado só pelo índice, sem consulta que fure o filtro
 - D-39: o limite de tentativas usa o `AddRateLimiter` do próprio ASP.NET
-  Core, sem pacote novo; o Mailpit é só uma imagem de desenvolvimento
+  Core, sem pacote novo: cinco tentativas por minuto por IP, somando os
+  quatro endpoints anônimos, e o excesso responde 429 com o texto puro
+  "Muitas tentativas. Tente de novo em alguns minutos.". O IP do cliente vem
+  no `X-Forwarded-For` que essas rotas do gateway preenchem, porque pelo
+  gateway a API só veria o IP dele e todo mundo cairia no mesmo limite. Os
+  três e-mails por hora para o mesmo usuário são contados no banco, pelos
+  `UserToken` da última hora, e o e-mail a mais não sai, mas a resposta
+  continua 204, para o limite não revelar quem existe (RN-35). O Mailpit é
+  só uma imagem de desenvolvimento
 
 ### Avisos (#39)
 - D-40: a API core, que publica o aviso, resolve os destinatários (os
