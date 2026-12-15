@@ -19,7 +19,7 @@ O foco do projeto não é o domínio em si — é a **arquitetura**. Cada respon
 
 | | |
 |---|---|
-| **7 serviços** de aplicação | **10 containers** orquestrados |
+| **7 serviços** de aplicação | **11 containers** orquestrados |
 | **~16.000 linhas** de C# e Razor | **35 rotas** roteadas pelo gateway |
 | **353 commits** desde abril de 2025 | **1 comando** para subir tudo |
 
@@ -133,6 +133,7 @@ flowchart TB
         DB[("SQL Server")]
         MQ{{"RabbitMQ"}}
         MIG["migrator<br/>EF bundle"]
+        PIT["Mailpit<br/>caixa de teste · :8025"]
     end
 
     UI -- "todo o tráfego" --> GW
@@ -147,7 +148,9 @@ flowchart TB
     AI --> DB
     MAIL --> DB
     CORE -. "produto criado" .-> MQ
-    MQ -. "sendemailqueue" .-> MAIL
+    AUTH -. "e-mails de conta" .-> MQ
+    MQ -. "uma fila por tipo de e-mail" .-> MAIL
+    MAIL -- "SMTP" --> PIT
     MIG == "migrations + seed" ==> DB
 ```
 
@@ -174,7 +177,9 @@ Geração de relatórios gerenciais em dois formatos:
 Integração com o **Google Gemini 2.5 Flash**. A interface expõe um chat onde o gestor faz perguntas em linguagem natural sobre as vendas; o serviço monta o contexto a partir dos dados reais do banco e devolve a análise. A chave da API nunca sai do servidor — o WebAssembly conversa apenas com o endpoint interno.
 
 ### ✉️ EmailAPI
-Consumidor RabbitMQ rodando como `BackgroundService`, ouvindo a fila `sendemailqueue` e disparando notificações por MailKit.
+Consumidor RabbitMQ rodando como `BackgroundService`, com uma fila por tipo de mensagem e envio por MailKit. Saem daqui os avisos de produto novo e de estoque mínimo e os e-mails de conta: a confirmação do endereço, o link de "Esqueci minha senha" e o aviso de senha alterada.
+
+No compose, os e-mails vão para o **Mailpit**, uma caixa de entrada de teste em **http://localhost:8025**: nada é entregue de verdade até o `.env` apontar para um SMTP real.
 
 ### 🖥️ Blazor WebAssembly
 SPA em **MudBlazor** com autenticação persistida em LocalStorage, `AuthenticationStateProvider` customizado lendo as claims do JWT, upload de imagens de produto, dashboard de insights e exportação de relatórios.
@@ -236,6 +241,19 @@ As imagens de todos os serviços estão publicadas em [hub.docker.com/u/lelep0](
 
 O banco já sobe com colaboradores, prateleiras, produtos e suas alocações — dá para navegar por tudo sem cadastrar nada antes.
 
+### E-mails
+
+Quem é cadastrado precisa confirmar o e-mail antes do primeiro login, pelo link que recebe. Com o `.env` sem `EMAIL_PROVEDOR`, esse e-mail e todos os outros ficam no **Mailpit**: abra **http://localhost:8025** e clique no link por lá. Os usuários da tabela acima já vêm confirmados.
+
+| Variável do `.env` | Para que serve |
+|---|---|
+| `EMAIL_PROVEDOR` e `EMAIL_PORTA` | Servidor SMTP real, como `smtp.gmail.com` e `587`. Vazias, usam o Mailpit |
+| `EMAIL_USERNAME` e `EMAIL_PASSWORD` | Login no SMTP real. Com o Mailpit podem ficar vazias |
+| `EMAIL_DESTINATARIO` | Quem recebe os avisos de produto novo e de estoque mínimo. Preencha mesmo com o Mailpit |
+| `FRONTEND_BASE_URL` | Endereço do Blazor nos links dos e-mails (`Frontend:BaseUrl`). Vazia, usa `http://localhost:5000` |
+
+Depois de mudar o `.env`, recrie os dois serviços que leem essas variáveis: `docker compose up -d --force-recreate emailapi authenticationapi`.
+
 <details>
 <summary><b>Rodando fora do Docker (Visual Studio / <code>dotnet run</code>)</b></summary>
 
@@ -247,7 +265,9 @@ dotnet user-secrets set "ConnectionStrings:SqlServerConnection" "<sua connection
 dotnet user-secrets set "TokenConfigurations:Secret" "<segredo do JWT>" -p SmartStorage.API/SmartStorage.API.csproj
 ```
 
-O mesmo para `SmartStorage.AIAPI`, `SmartStorage.AuthenticationAPI` e `SmartStorage.ReportsAPI`. O `SmartStorage.EmailAPI` usa `TokenConfigurations:Secret`, `Email:Username`, `Email:Password` e `Email:Destinatario` (o endereço que recebe a notificação de novo produto). O segredo do JWT precisa ser **o mesmo em todos** — é ele que assina e valida os tokens.
+O mesmo para `SmartStorage.AIAPI`, `SmartStorage.AuthenticationAPI` e `SmartStorage.ReportsAPI`. O `SmartStorage.EmailAPI` usa `TokenConfigurations:Secret`, `Email:Username`, `Email:Password` e `Email:Destinatario` (o endereço que recebe os avisos de produto novo e de estoque mínimo). O segredo do JWT precisa ser **o mesmo em todos** — é ele que assina e valida os tokens.
+
+Fora do Docker, a EmailAPI envia pelo Gmail, e não pelo Mailpit. Para usar o Mailpit do compose, publique a porta SMTP dele (1025) e defina `Email:Provedor` como `localhost` e `Email:Porta` como `1025` nos user secrets. Os links dos e-mails usam o `Frontend:BaseUrl` do `appsettings.Shared.json`, que aponta para `https://localhost:5000`.
 
 No Docker nada disso é necessário: o compose injeta tudo por variável de ambiente a partir do `.env`.
 
@@ -264,7 +284,7 @@ A pasta [`docs/postman`](docs/postman) traz uma requisição para cada rota do g
 
 No ambiente **Local**, o gateway responde em HTTPS com o certificado de desenvolvimento, então é preciso desligar a verificação de SSL em **Settings › General › SSL certificate verification**.
 
-Os corpos e IDs de exemplo valem para um banco recém-criado pelo seed, com a coleção rodada na ordem; em um banco já usado, ajuste as variáveis da coleção. Rodar a coleção altera os dados, e com o `.env` preenchido **Cadastrar produto** e **Enviar e-mail de produto novo** enviam e-mails de verdade.
+Os corpos e IDs de exemplo valem para um banco recém-criado pelo seed, com a coleção rodada na ordem; em um banco já usado, ajuste as variáveis da coleção. Rodar a coleção altera os dados, e **Cadastrar produto** e **Enviar e-mail de produto novo** enviam e-mails: para o Mailpit, ou de verdade se o `.env` tiver `EMAIL_PROVEDOR`.
 
 </details>
 
@@ -278,7 +298,7 @@ IMAGE_TAG=$(git rev-parse --short HEAD) docker compose push
 IMAGE_TAG=latest docker compose build && IMAGE_TAG=latest docker compose push
 ```
 
-O `build` e o `push` do compose usam o nome declarado em `image:` de cada serviço, então não é preciso taguear as oito imagens à mão. O `sqlserver` e o `rabbitmq` são ignorados no push por não terem `build`.
+O `build` e o `push` do compose usam o nome declarado em `image:` de cada serviço, então não é preciso taguear as oito imagens à mão. O `sqlserver`, o `rabbitmq` e o `mailpit` são ignorados no push por não terem `build`.
 
 </details>
 
@@ -296,6 +316,7 @@ O `build` e o `push` do compose usam o nome declarado em `image:` de cada servi�
 | AuthenticationAPI | 5202 |
 | SQL Server | 1433 |
 | RabbitMQ (management) | 15672 |
+| Mailpit (caixa de entrada de teste) | 8025 |
 
 </details>
 
@@ -323,7 +344,7 @@ O `build` e o `push` do compose usam o nome declarado em `image:` de cada servi�
 
 ```
 SmartStorage.Web/
-├── docker-compose.yml              # orquestração dos 10 containers
+├── docker-compose.yml              # orquestração dos 11 containers
 ├── .env.example                    # modelo das variáveis de ambiente
 ├── docs/screenshots/               # telas usadas neste README
 ├── docs/postman/                   # coleção e ambientes do Postman
