@@ -60,6 +60,18 @@ namespace SmartStorage.AuthenticationAPI.Controllers
             return Ok(CompanyVO.Parse(_companyService.SetCompanyActive(companyId, data)));
         }
 
+        [HttpGet("{companyId}/admins")]
+        public IActionResult FindCompanyAdmins(int companyId)
+        {
+            return Ok(UserAccountVO.ParseList(_companyService.FindCompanyAdmins(companyId)));
+        }
+
+        [HttpPost("{companyId}/admins")]
+        public IActionResult CreateNewCompanyAdmin(int companyId, [FromBody] CompanyAdminVO data)
+        {
+            return Ok(UserAccountVO.Parse(_companyService.CreateNewCompanyAdmin(companyId, data)));
+        }
+
         #endregion
     }
 }

@@ -233,8 +233,9 @@ public partial class SmartStorageContext : DbContext
 
     // Cada empresa só enxerga os próprios dados (RF-36). As entidades sem ComId pertencem à
     // empresa do produto. Só a busca de usuário pelo username, que é único no sistema todo e
-    // roda antes de haver empresa na requisição (login, refresh e checagem da sessão), e a do dono
-    // de um token de e-mail já consumido usam IgnoreQueryFilters(). O UserToken fica sem filtro: o
+    // roda antes de haver empresa na requisição (login, refresh e checagem da sessão), a do dono
+    // de um token de e-mail já consumido e a dos administradores de uma empresa, para o
+    // administrador geral, usam IgnoreQueryFilters(). O UserToken fica sem filtro: o
     // link é usado sem login, portanto sem empresa, e quem o acha precisa do token de 32 bytes
     // aleatórios.
     private void ApplyCompanyFilters(ModelBuilder modelBuilder)

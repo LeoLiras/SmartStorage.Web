@@ -10,5 +10,7 @@ namespace SmartStorage.AuthenticationAPI.Services
         Company CreateNewCompany(CompanyCreateVO data);
         Company UpdateCompany(int companyId, CompanyUpdateVO data);
         Company SetCompanyActive(int companyId, CompanyActiveVO data);
+        List<User> FindCompanyAdmins(int companyId);
+        User CreateNewCompanyAdmin(int companyId, CompanyAdminVO data);
     }
 }

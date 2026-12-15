@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SmartStorage.AuthenticationAPI.Repositories.GenericRepository;
+using SmartStorage.Shared.Enum;
 using SmartStorage_API.Model.Context;
 using SmartStorage_Shared.Model;
 
@@ -28,6 +29,21 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
         public User FindUserTokenOwner(long userId)
         {
             return _context.Users.IgnoreQueryFilters().SingleOrDefault(u => u.Id == userId);
+        }
+
+        public List<User> FindCompanyAdmins(int companyId)
+        {
+            return CompanyAdmins(_context.Users, companyId).ToList();
+        }
+
+        // Sem o filtro de empresa, porque o administrador geral gerencia os administradores das
+        // outras (RF-49, D-41). A empresa e o tipo vão explícitos: sem eles, sairiam os usuários
+        // comuns dela, que ele não vê, ou os de todas as empresas.
+        public static IQueryable<User> CompanyAdmins(IQueryable<User> users, int companyId)
+        {
+            return users.IgnoreQueryFilters()
+                .Where(u => u.UseComId == companyId && u.UseType == TipoUsuario.Administrador)
+                .OrderBy(u => u.Username);
         }
 
         public string FindCompanyName(int companyId)

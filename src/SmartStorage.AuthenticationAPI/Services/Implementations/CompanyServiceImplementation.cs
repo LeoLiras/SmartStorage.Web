@@ -68,8 +68,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             if (_companies.CnpjInUse(data.Cnpj))
                 throw new BusinessException(DuplicateCnpjMessage);
 
-            if (_users.FindByUsername(data.Admin.Username) is not null)
-                throw new BusinessException(UserAuthServiceImplementation.DuplicateUsernameMessage);
+            EnsureUsernameAvailable(data.Admin.Username);
 
             var now = DateTime.Now;
 
@@ -80,17 +79,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
                 ComDateRegister = now
             };
 
-            var admin = new User
-            {
-                Username = data.Admin.Username,
-                FullName = data.Admin.FullName,
-                UseType = TipoUsuario.Administrador,
-                Password = _passwordHasher.Hash(data.Admin.Password),
-                UseEmail = data.Admin.Email.Trim(),
-                UseEmailConfirmed = false,
-                RefreshToken = string.Empty,
-                RefreshTokenExpiryTime = null
-            };
+            var admin = BuildAdmin(data.Admin);
 
             // Sem ele, a importação de NF-e da empresa recusaria o produto novo sem colaborador.
             var employee = new Employee
@@ -145,6 +134,53 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return _companies.UpdateCompany(company);
         }
 
+        public List<User> FindCompanyAdmins(int companyId)
+        {
+            var company = FindCompanyById(companyId);
+
+            return _users.FindCompanyAdmins(company.ComId);
+        }
+
+        public User CreateNewCompanyAdmin(int companyId, CompanyAdminVO data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+
+            var company = FindCompanyById(companyId);
+
+            EnsureAdmin(data);
+            EnsureUsernameAvailable(data.Username);
+
+            var admin = BuildAdmin(data);
+
+            // Explícita: sem ela, o SaveChanges poria o administrador na empresa do administrador geral.
+            admin.UseComId = company.ComId;
+
+            var created = Save(() => _users.Create(admin));
+
+            _userEmail.SendEmailConfirmation(created);
+
+            return created;
+        }
+
+        private User BuildAdmin(CompanyAdminVO admin)
+            => new()
+            {
+                Username = admin.Username,
+                FullName = admin.FullName,
+                UseType = TipoUsuario.Administrador,
+                Password = _passwordHasher.Hash(admin.Password),
+                UseEmail = admin.Email.Trim(),
+                UseEmailConfirmed = false,
+                RefreshToken = string.Empty,
+                RefreshTokenExpiryTime = null
+            };
+
+        private void EnsureUsernameAvailable(string username)
+        {
+            if (_users.FindByUsername(username) is not null)
+                throw new BusinessException(UserAuthServiceImplementation.DuplicateUsernameMessage);
+        }
+
         private static void EnsureCompanyData(CompanyUpdateVO data)
         {
             if (string.IsNullOrWhiteSpace(data.Name))
@@ -184,7 +220,7 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
 
         // Dois cadastros ao mesmo tempo passam os dois pelas consultas; quem barra o segundo é o
         // índice único, e só essas violações viram recusa de regra (D-17).
-        private static Company Save(Func<Company> save)
+        private static T Save<T>(Func<T> save)
         {
             try
             {
