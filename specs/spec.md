@@ -34,8 +34,8 @@ das vendas por IA.
   cadastra empresas e gerencia os administradores de cada uma, sem ver o
   estoque nem as vendas delas (RF-49)
 - **Destinatário dos avisos**: recebe por e-mail o cadastro de produto e o
-  alerta de estoque baixo; hoje é um endereço único configurado no sistema, e
-  com empresas passa a ser os administradores de cada uma (RF-48)
+  alerta de estoque baixo; são os administradores ativos de cada empresa com
+  e-mail confirmado (RF-48)
 
 ## Histórias
 - Como operador, quero importar o XML da NF-e para dar entrada na mercadoria
@@ -206,9 +206,9 @@ movimentação com autor e instante.
   carrinho, edição que aumenta a venda e inventário (#8). O ajuste do depósito
   também avalia o alerta [feito], inclusive quando registra uma perda;
   a alocação não, porque não muda o saldo total
-- RF-48 [planejado #39]: os avisos de produto novo e de
-  estoque baixo de uma empresa vão para os administradores dela com e-mail
-  confirmado, e não mais para um endereço único
+- RF-48 [feito]: os avisos de produto novo e de
+  estoque baixo de uma empresa vão para os administradores ativos dela com
+  e-mail confirmado; o administrador geral não os recebe
 
 ### Relatórios e IA
 - RF-29 [feito]: exportação das vendas de um mês em Excel e em PDF; o
@@ -502,8 +502,8 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
   12." (RF-50)
 - Dashboard de um mês sem vendas: os números de venda saem zerados e os de
   estoque aparecem, sem aviso de erro (RF-51)
-- Empresa sem nenhum administrador com e-mail confirmado [planejado #39]: o aviso
-  não sai e a falha só é registrada em log, como na RN-29 (RF-48)
+- Empresa sem nenhum administrador ativo com e-mail confirmado: o aviso não
+  sai e a falha só é registrada em log, como na RN-29 (RF-48)
 - Chave do Gemini ausente, cota esgotada ou AIAPI fora do ar: o Insights
   mostra o aviso, para o carregamento e não põe o erro no chat
 - ReportsAPI fora do ar: o Insights mostra o aviso e libera o botão de
