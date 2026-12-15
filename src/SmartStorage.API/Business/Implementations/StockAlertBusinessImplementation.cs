@@ -14,6 +14,8 @@ namespace SmartStorage_API.Service.Implementations
 
         private readonly IProductStockMovementRepository _movementRepository;
 
+        private readonly IAlertRecipientBusiness _alertRecipientBusiness;
+
         private readonly IRabbitMQMessageSender _messageSender;
 
         private readonly ILogger<StockAlertBusinessImplementation> _logger;
@@ -25,11 +27,13 @@ namespace SmartStorage_API.Service.Implementations
         public StockAlertBusinessImplementation(
             SmartStorageContext context,
             IProductStockMovementRepository movementRepository,
+            IAlertRecipientBusiness alertRecipientBusiness,
             IRabbitMQMessageSender messageSender,
             ILogger<StockAlertBusinessImplementation> logger)
         {
             _context = context;
             _movementRepository = movementRepository;
+            _alertRecipientBusiness = alertRecipientBusiness;
             _messageSender = messageSender;
             _logger = logger;
         }
@@ -57,7 +61,7 @@ namespace SmartStorage_API.Service.Implementations
                     .Select(c => c.ComName)
                     .FirstOrDefault();
 
-                var alert = BuildAlert(product, companyName, totalAfter, origin);
+                var alert = BuildAlert(product, companyName, totalAfter, origin, _alertRecipientBusiness.FindAlertRecipients());
 
                 _messageSender.SendMessage(alert, LowStockAlertVO.QueueName);
 
@@ -70,7 +74,7 @@ namespace SmartStorage_API.Service.Implementations
             }
         }
 
-        public static LowStockAlertVO BuildAlert(Product product, string companyName, int totalQntd, string origin)
+        public static LowStockAlertVO BuildAlert(Product product, string companyName, int totalQntd, string origin, List<string> recipients)
             => new()
             {
                 CompanyId = product.ProComId,
@@ -82,6 +86,7 @@ namespace SmartStorage_API.Service.Implementations
                 WarehouseQntd = product.ProQntd,
                 ShelvesQntd = totalQntd - product.ProQntd,
                 Origin = origin,
+                Recipients = recipients,
             };
 
         #endregion

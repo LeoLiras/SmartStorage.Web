@@ -45,6 +45,7 @@ builder.Services.AddScoped<IProductBusiness, ProductBusinessImplementation>();
 builder.Services.AddScoped<IInvoiceBusiness, InvoiceBusinessImplementation>();
 builder.Services.AddScoped<ISaleBusiness, SaleBusinessImplementation>();
 builder.Services.AddScoped<IShelfBusiness, ShelfBusinessImplementation>();
+builder.Services.AddScoped<IAlertRecipientBusiness, AlertRecipientBusinessImplementation>();
 builder.Services.AddScoped<IStockAlertBusiness, StockAlertBusinessImplementation>();
 builder.Services.AddScoped<IProductStockMovementRepository, ProductStockMovementRepository>();
 

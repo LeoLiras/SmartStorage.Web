@@ -24,5 +24,8 @@ namespace SmartStorage_Shared.VO
         public int ShelvesQntd { get; set; }
 
         public string Origin { get; set; }
+
+        // E-mails dos administradores da empresa, decididos por quem publica (RF-48, D-40).
+        public List<string> Recipients { get; set; } = new();
     }
 }

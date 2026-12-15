@@ -26,7 +26,7 @@ public class MensagensDeEmailTests : IClassFixture<ApiConfigurada>
             PasswordResetVO.QueueName,
             PasswordChangedVO.QueueName,
             LowStockAlertVO.QueueName,
-            "sendemailqueue",
+            NewProductAlertVO.QueueName,
         };
 
         Assert.Equal(filas.Length, filas.Distinct().Count());

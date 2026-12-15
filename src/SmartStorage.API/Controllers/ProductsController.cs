@@ -18,15 +18,20 @@ namespace SmartStorage_API.Controllers
         #region Propriedades
 
         private IProductBusiness _productService;
+        private IAlertRecipientBusiness _alertRecipientBusiness;
         private IRabbitMQMessageSender _rabbitMQMessageSender;
 
         #endregion
 
         #region Construtores
 
-        public ProductsController(IProductBusiness productService, IRabbitMQMessageSender rabbitMQMessageSender)
+        public ProductsController(
+            IProductBusiness productService,
+            IAlertRecipientBusiness alertRecipientBusiness,
+            IRabbitMQMessageSender rabbitMQMessageSender)
         {
             _productService = productService;
+            _alertRecipientBusiness = alertRecipientBusiness;
             _rabbitMQMessageSender = rabbitMQMessageSender;
         }
 
@@ -64,7 +69,13 @@ namespace SmartStorage_API.Controllers
 
             _productService.CreateNewProduct(newProduct);
 
-            _rabbitMQMessageSender.SendMessage(newProduct, "sendemailqueue");
+            _rabbitMQMessageSender.SendMessage(new NewProductAlertVO
+            {
+                Name = newProduct.Name,
+                Descricao = newProduct.Descricao,
+                Qntd = newProduct.Qntd,
+                Recipients = _alertRecipientBusiness.FindAlertRecipients(),
+            }, NewProductAlertVO.QueueName);
 
             return Ok(newProduct);
         }

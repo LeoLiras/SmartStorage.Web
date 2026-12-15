@@ -32,7 +32,7 @@ namespace SmartStorage.EmailAPI.MessageConsumer
 
             _connection = factory.CreateConnection();
             _channel = _connection.CreateModel();
-            _channel.QueueDeclare(queue: "sendemailqueue", false, false, false, arguments: null);
+            _channel.QueueDeclare(queue: NewProductAlertVO.QueueName, false, false, false, arguments: null);
             _channel.QueueDeclare(queue: LowStockAlertVO.QueueName, false, false, false, arguments: null);
             _channel.QueueDeclare(queue: EmailConfirmationVO.QueueName, false, false, false, arguments: null);
             _channel.QueueDeclare(queue: PasswordResetVO.QueueName, false, false, false, arguments: null);
@@ -50,7 +50,7 @@ namespace SmartStorage.EmailAPI.MessageConsumer
                 ProcessOrder(vo).GetAwaiter().GetResult();
                 _channel.BasicAck(evt.DeliveryTag, false);
             };
-            _channel.BasicConsume("sendemailqueue", false, consumer);
+            _channel.BasicConsume(NewProductAlertVO.QueueName, false, consumer);
 
             var lowStockConsumer = new EventingBasicConsumer(_channel);
             lowStockConsumer.Received += (chanel, evt) =>
