@@ -41,6 +41,8 @@ SENHA_COMUM = os.environ.get("SMARTSTORAGE_COMMON_PASSWORD", "usuario123")
 # Administrador geral, para os casos que cadastram e desativam empresas.
 USUARIO_GERAL = os.environ.get("SMARTSTORAGE_GENERAL_USER", "admingeral")
 SENHA_GERAL = os.environ.get("SMARTSTORAGE_GENERAL_PASSWORD", "admingeral123")
+# Caixa de entrada do compose, para os casos que abrem o link do e-mail.
+MAILPIT = os.environ.get("SMARTSTORAGE_MAILPIT", "http://localhost:8025")
 BANCO = "SmartStorageWeb.db"
 SERVICO_SQL = "sqlserver"
 
@@ -2167,8 +2169,9 @@ def _email_de(username):
 
 
 def _confirma_email(username):
-    """O login recusa e-mail pendente (RN-37), e o example.com nao recebe o link: confirmado no
-    banco, como o seed, para o caso entrar com o usuario que acabou de cadastrar."""
+    """O login recusa e-mail pendente (RN-37): confirmado no banco, como o seed, para o caso entrar
+    com o usuario que acabou de cadastrar. So o CT-68 confirma pelo link, porque o limite de cinco
+    tentativas por minuto nos endpoints anonimos atrasaria os demais."""
     sql("UPDATE dbo.[User] SET UseEmailConfirmed=1, UseEmailConfirmedAt=GETDATE() WHERE UseUsername = '%s'"
         % username.replace("'", "''"))
 
@@ -3352,6 +3355,141 @@ def ct67(ctx):
                % (empresa, alvos["A"], alvos["B"], tentativas))
     finally:
         _fecha_outra_empresa(ctx)
+
+
+_PREFIXO_USUARIO_EMAIL = "zz_ensaio_email_"
+_SENHA_EMAIL = "Ensaio@123"
+_LINK_INVALIDO = "Link inválido ou vencido."
+
+
+def _apaga_usuarios_de_email():
+    """Os links saem junto, pela FK do UserToken; eles nunca movimentam estoque."""
+    sql("DELETE FROM dbo.[User] WHERE UseUsername LIKE '%s%%'" % _PREFIXO_USUARIO_EMAIL)
+
+
+def _cadastra_usuario_de_email(ctx, codigo):
+    username = "%s%s_%s" % (_PREFIXO_USUARIO_EMAIL, codigo, EXECUCAO)
+    status, corpo = ctx.api("POST", "/api/auth/v1/create", {
+        "username": username, "password": _SENHA_EMAIL, "email": _email_de(username),
+        "fullname": "%s %s %s" % (PREFIXO, EXECUCAO, codigo), "type": 0})
+    if status != 200:
+        raise Erro("administrador nao cadastrou o usuario de teste (HTTP %s): %s" % (status, _mensagem(corpo)))
+    return username
+
+
+def _entra_com_senha(username, senha):
+    return http("POST", "/api/auth/v1/signin", {"userName": username, "password": senha})
+
+
+def _renova(sessao):
+    return http("POST", "/api/auth/v1/refresh",
+                {"accessToken": sessao["accessToken"], "refreshToken": sessao["refreshToken"]})
+
+
+def _anonimo(rota, corpo):
+    """Os endpoints anonimos aceitam cinco tentativas por minuto por IP, somadas (D-39). O 429 sai
+    antes de a API tratar o pedido, entao esperar a janela virar e repetir nao gasta o link."""
+    limite = time.time() + 70
+    while True:
+        status, resposta = http("POST", "/api/auth/v1/" + rota, corpo)
+        if status != 429 or time.time() > limite:
+            return status, resposta
+        time.sleep(5)
+
+
+def _mailpit(caminho):
+    try:
+        with urllib.request.urlopen(MAILPIT + caminho, timeout=15) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.URLError as e:
+        raise Erro("Mailpit inacessivel em %s: %s" % (MAILPIT, e))
+
+
+def _espera_email(endereco, assunto):
+    """O envio passa pela fila, entao o e-mail chega depois da resposta da API."""
+    busca = "/api/v1/search?query=" + urllib.parse.quote('to:"%s"' % endereco)
+    limite = time.time() + 30
+    while time.time() < limite:
+        for resumo in _mailpit(busca)["messages"]:
+            if resumo["Subject"] == assunto:
+                return _mailpit("/api/v1/message/" + resumo["ID"])
+        time.sleep(1)
+    raise Erro("e-mail %r para %s nao chegou ao Mailpit em 30 s; com EMAIL_PROVEDOR no .env ele vai "
+               "para o SMTP real" % (assunto, endereco))
+
+
+def _token_do_link(email, pagina):
+    """O token como a tela o recebe: pela query string do link que esta no e-mail."""
+    achado = re.search(r"https?://\S+/%s\?token=([\w%%-]+)" % re.escape(pagina), email["Text"])
+    if not achado:
+        raise Erro("o e-mail %r nao traz o link de %s" % (email["Subject"], pagina))
+    return urllib.parse.unquote(achado.group(1))
+
+
+@caso("CT-68", "Cadastro envia o link de confirmacao, e o usuario so entra depois de abri-lo")
+def ct68(ctx):
+    _apaga_usuarios_de_email()
+    try:
+        username = _cadastra_usuario_de_email(ctx, "CT68")
+        status, corpo = _entra_com_senha(username, _SENHA_EMAIL)
+        R.exige(status == 400 and _mensagem(corpo) == "E-mail não confirmado.",
+                "login com o e-mail pendente nao foi recusado", "HTTP %s" % status)
+
+        email = _espera_email(_email_de(username), "Confirme o seu e-mail")
+        token = _token_do_link(email, "user/confirm-email")
+        status, corpo = _anonimo("confirm-email", {"token": token})
+        R.exige(status == 204, "confirmacao pelo link respondeu HTTP %s" % status, _mensagem(corpo))
+
+        status, sessao = _entra_com_senha(username, _SENHA_EMAIL)
+        if R.exige(status == 200, "usuario confirmado nao entrou (HTTP %s)" % status):
+            R.exige(_acessos(sessao["accessToken"]) == (200, 200), "token do usuario confirmado foi recusado")
+
+        status, corpo = _anonimo("confirm-email", {"token": token})
+        R.exige(status == 400 and _mensagem(corpo) == _LINK_INVALIDO, "o link de confirmacao valeu duas vezes",
+                "HTTP %s: %s" % (status, _mensagem(corpo)))
+        R.nota("cadastro, e-mail no Mailpit, confirmacao pelo link e login")
+    finally:
+        _apaga_usuarios_de_email()
+
+
+@caso("CT-69", "Esqueci a senha troca a senha pelo link e derruba a sessao aberta")
+def ct69(ctx):
+    senha_nova = "Trocada@456"
+    _apaga_usuarios_de_email()
+    try:
+        username = _cadastra_usuario_de_email(ctx, "CT69")
+        _confirma_email(username)
+        status, sessao = _entra_com_senha(username, _SENHA_EMAIL)
+        if status != 200:
+            raise Erro("usuario de teste nao entrou (HTTP %s)" % status)
+        # Renovada antes da troca: prova que o refresh valia, e o 401 de depois vem da redefinicao.
+        status, sessao = _renova(sessao)
+        if status != 200:
+            raise Erro("a sessao nao renovou antes da troca de senha (HTTP %s)" % status)
+        R.exige(_acessos(sessao["accessToken"]) == (200, 200), "token da sessao aberta foi recusado")
+
+        status, corpo = _anonimo("forgot-password", {"login": username})
+        R.exige(status == 204, "forgot-password respondeu HTTP %s" % status, _mensagem(corpo))
+        email = _espera_email(_email_de(username), "Redefinição de senha")
+        token = _token_do_link(email, "user/reset-password")
+        status, corpo = _anonimo("reset-password", {"token": token, "newPassword": senha_nova})
+        if not R.exige(status == 204, "reset-password respondeu HTTP %s" % status, _mensagem(corpo)):
+            return
+
+        R.exige(_renova(sessao)[0] == 401, "refresh de antes da troca de senha foi aceito")
+        R.exige(_acessos(sessao["accessToken"]) == (401, 401), "token de antes da troca de senha ainda foi aceito")
+        R.exige(_entra_com_senha(username, _SENHA_EMAIL)[0] == 401, "a senha antiga ainda entra")
+        status, sessao = _entra_com_senha(username, senha_nova)
+        if R.exige(status == 200, "a senha nova nao entrou (HTTP %s)" % status):
+            R.exige(_acessos(sessao["accessToken"]) == (200, 200), "token da senha nova foi recusado")
+
+        status, corpo = _anonimo("reset-password", {"token": token, "newPassword": "Outra@789"})
+        R.exige(status == 400 and _mensagem(corpo) == _LINK_INVALIDO, "o link de redefinicao valeu duas vezes",
+                "HTTP %s: %s" % (status, _mensagem(corpo)))
+        _espera_email(_email_de(username), "Sua senha foi alterada")
+        R.nota("link do Mailpit, senha nova, sessao antiga derrubada e aviso de senha alterada")
+    finally:
+        _apaga_usuarios_de_email()
 
 
 # --------------------------------------------------------------------------- #
