@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartStorage.MessageBus;
 using SmartStorage.Shared.Auth;
 using SmartStorage.Shared.Enum;
@@ -80,9 +81,21 @@ public class DestinatariosDoAvisoTests
         Assert.DoesNotContain("[UsePassword]", sql);
     }
 
-    private sealed class DestinatariosFixos : IAlertRecipientBusiness
+    private sealed class DestinatariosFixos(params string[] emails) : IAlertRecipientBusiness
     {
-        public List<string> FindAlertRecipients() => ["ana@example.com"];
+        public List<string> FindAlertRecipients() => [.. emails];
+    }
+
+    private sealed class LogFalso<T> : ILogger<T>
+    {
+        public List<(LogLevel Nivel, string Texto)> Linhas { get; } = [];
+
+        public IDisposable BeginScope<TState>(TState state) => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
+            => Linhas.Add((logLevel, formatter(state, exception)));
     }
 
     private sealed class FilaFalsa : IRabbitMQMessageSender
@@ -107,7 +120,7 @@ public class DestinatariosDoAvisoTests
     public void Produto_novo_leva_os_destinatarios_na_fila_e_nao_na_resposta()
     {
         var fila = new FilaFalsa();
-        var controller = new ProductsController(new ProdutosFalsos(), new DestinatariosFixos(), fila);
+        var controller = new ProductsController(new ProdutosFalsos(), new DestinatariosFixos("ana@example.com"), fila, new LogFalso<ProductsController>());
 
         var resposta = Assert.IsType<OkObjectResult>(controller.CreateNewProduct(
             new ProductVO { Name = "Parafuso", Descricao = "Parafuso sextavado", Qntd = 12, ProImage = [1, 2, 3] }));
@@ -120,5 +133,55 @@ public class DestinatariosDoAvisoTests
         // A EmailAPI ainda lê esta fila como ProductVO, e o texto do e-mail usa estes três campos.
         var lido = JsonSerializer.Deserialize<ProductVO>(RabbitMQMessageSender.Serialize(mensagem));
         Assert.Equal(("Parafuso", "Parafuso sextavado", 12), (lido.Name, lido.Descricao, lido.Qntd));
+    }
+
+    [Fact]
+    public void Produto_novo_sem_destinatario_e_cadastrado_sem_publicar_e_vai_para_o_log()
+    {
+        var fila = new FilaFalsa();
+        var log = new LogFalso<ProductsController>();
+        var controller = new ProductsController(new ProdutosFalsos(), new DestinatariosFixos(), fila, log);
+
+        Assert.IsType<OkObjectResult>(controller.CreateNewProduct(
+            new ProductVO { Id = 41, Name = "Parafuso", Descricao = "Parafuso sextavado", Qntd = 12 }));
+
+        Assert.Empty(fila.Publicadas);
+        var (nivel, texto) = Assert.Single(log.Linhas);
+        Assert.Equal(LogLevel.Warning, nivel);
+        Assert.Contains("não publicado para o produto 41", texto);
+    }
+
+    private static LowStockAlertVO Alerta(params string[] destinatarios)
+        => StockAlertBusinessImplementation.BuildAlert(
+            new Product { ProId = 41, ProName = "Produto 41", ProComId = 7, ProMinimumStock = 6, ProQntd = 2 },
+            "Empresa Sete", totalQntd: 5, origin: "Venda", recipients: [.. destinatarios]);
+
+    [Fact]
+    public void Estoque_baixo_sem_destinatario_nao_publica_nem_lanca_e_vai_para_o_log()
+    {
+        var fila = new FilaFalsa();
+        var log = new LogFalso<StockAlertBusinessImplementation>();
+
+        // A venda já está gravada quando chega aqui: uma exceção a faria voltar erro.
+        new StockAlertBusinessImplementation(null, null, null, fila, log).PublishAlert(Alerta());
+
+        Assert.Empty(fila.Publicadas);
+        var (nivel, texto) = Assert.Single(log.Linhas);
+        Assert.Equal(LogLevel.Warning, nivel);
+        Assert.Contains("não publicado para o produto 41: a empresa 7", texto);
+    }
+
+    [Fact]
+    public void Estoque_baixo_com_destinatario_e_publicado_sem_o_e_mail_no_log()
+    {
+        var fila = new FilaFalsa();
+        var log = new LogFalso<StockAlertBusinessImplementation>();
+
+        new StockAlertBusinessImplementation(null, null, null, fila, log).PublishAlert(Alerta("ana@example.com"));
+
+        var (mensagem, nomeDaFila) = Assert.Single(fila.Publicadas);
+        Assert.Equal(LowStockAlertVO.QueueName, nomeDaFila);
+        Assert.Equal(["ana@example.com"], Assert.IsType<LowStockAlertVO>(mensagem).Recipients);
+        Assert.DoesNotContain("ana@example.com", Assert.Single(log.Linhas).Texto);
     }
 }

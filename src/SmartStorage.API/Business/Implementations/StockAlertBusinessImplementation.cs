@@ -63,15 +63,28 @@ namespace SmartStorage_API.Service.Implementations
 
                 var alert = BuildAlert(product, companyName, totalAfter, origin, _alertRecipientBusiness.FindAlertRecipients());
 
-                _messageSender.SendMessage(alert, LowStockAlertVO.QueueName);
-
-                _logger.LogInformation("Alerta de estoque mínimo publicado para o produto {ProductId}: total {Total}, mínimo {Minimum}, origem {Origin}, empresa {CompanyId}.",
-                    product.ProId, totalAfter, product.ProMinimumStock, origin, alert.CompanyId);
+                PublishAlert(alert);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Falha ao publicar o alerta de estoque mínimo do produto {ProductId}.", product.ProId);
             }
+        }
+
+        public void PublishAlert(LowStockAlertVO alert)
+        {
+            // Sem destinatário, o envio falharia na EmailAPI e a mensagem ficaria parada na fila.
+            if (alert.Recipients.Count == 0)
+            {
+                _logger.LogWarning("Alerta de estoque mínimo não publicado para o produto {ProductId}: a empresa {CompanyId} não tem administrador ativo com e-mail confirmado.",
+                    alert.ProductId, alert.CompanyId);
+                return;
+            }
+
+            _messageSender.SendMessage(alert, LowStockAlertVO.QueueName);
+
+            _logger.LogInformation("Alerta de estoque mínimo publicado para o produto {ProductId}: total {Total}, mínimo {Minimum}, origem {Origin}, empresa {CompanyId}.",
+                alert.ProductId, alert.TotalQntd, alert.MinimumStock, alert.Origin, alert.CompanyId);
         }
 
         public static LowStockAlertVO BuildAlert(Product product, string companyName, int totalQntd, string origin, List<string> recipients)

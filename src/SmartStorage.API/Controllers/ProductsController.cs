@@ -20,6 +20,7 @@ namespace SmartStorage_API.Controllers
         private IProductBusiness _productService;
         private IAlertRecipientBusiness _alertRecipientBusiness;
         private IRabbitMQMessageSender _rabbitMQMessageSender;
+        private ILogger<ProductsController> _logger;
 
         #endregion
 
@@ -28,11 +29,13 @@ namespace SmartStorage_API.Controllers
         public ProductsController(
             IProductBusiness productService,
             IAlertRecipientBusiness alertRecipientBusiness,
-            IRabbitMQMessageSender rabbitMQMessageSender)
+            IRabbitMQMessageSender rabbitMQMessageSender,
+            ILogger<ProductsController> logger)
         {
             _productService = productService;
             _alertRecipientBusiness = alertRecipientBusiness;
             _rabbitMQMessageSender = rabbitMQMessageSender;
+            _logger = logger;
         }
 
         #endregion
@@ -67,15 +70,9 @@ namespace SmartStorage_API.Controllers
             if (string.IsNullOrWhiteSpace(newProduct.Name))
                 throw new BusinessException("O Nome do Produto é obrigatório.");
 
-            _productService.CreateNewProduct(newProduct);
+            var created = _productService.CreateNewProduct(newProduct);
 
-            _rabbitMQMessageSender.SendMessage(new NewProductAlertVO
-            {
-                Name = newProduct.Name,
-                Descricao = newProduct.Descricao,
-                Qntd = newProduct.Qntd,
-                Recipients = _alertRecipientBusiness.FindAlertRecipients(),
-            }, NewProductAlertVO.QueueName);
+            PublishNewProductAlert(newProduct, created.Id);
 
             return Ok(newProduct);
         }
@@ -101,6 +98,26 @@ namespace SmartStorage_API.Controllers
                 throw new BusinessException("Os dados do ajuste são obrigatórios.");
 
             return Ok(_productService.AdjustProductStock(productId, adjustment.Quantity, adjustment.Reason));
+        }
+
+        private void PublishNewProductAlert(ProductVO product, int productId)
+        {
+            var recipients = _alertRecipientBusiness.FindAlertRecipients();
+
+            // Sem destinatário, o envio falharia na EmailAPI e a mensagem ficaria parada na fila.
+            if (recipients.Count == 0)
+            {
+                _logger.LogWarning("Aviso de produto novo não publicado para o produto {ProductId}: a empresa não tem administrador ativo com e-mail confirmado.", productId);
+                return;
+            }
+
+            _rabbitMQMessageSender.SendMessage(new NewProductAlertVO
+            {
+                Name = product.Name,
+                Descricao = product.Descricao,
+                Qntd = product.Qntd,
+                Recipients = recipients,
+            }, NewProductAlertVO.QueueName);
         }
 
         #endregion
