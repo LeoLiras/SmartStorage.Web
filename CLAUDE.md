@@ -40,7 +40,7 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 69 casos, ~9 min
+python tests/ledger_e2e.py              # os 70 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -49,7 +49,7 @@ Exige o stack de pé. Cria os próprios produtos (prefixo `ZZ Ensaio Automatizad
 
 Entra pelo `SMARTSTORAGE_USER` e `SMARTSTORAGE_PASSWORD` (padrão `admin` / `admin123`), que **precisa ser administrador**: o roteiro cadastra prateleiras e colaboradores, e essas escritas exigem o papel. Os casos que conferem o 403 entram também como usuário comum, pelo `SMARTSTORAGE_COMMON_USER` e `SMARTSTORAGE_COMMON_PASSWORD` (padrão `usuario` / `usuario123`), e os que cadastram ou desativam empresas, como administrador geral, pelo `SMARTSTORAGE_GENERAL_USER` e `SMARTSTORAGE_GENERAL_PASSWORD` (padrão `admingeral` / `admingeral123`).
 
-O CT-68 e o CT-69 abrem o link do e-mail no Mailpit, pelo `SMARTSTORAGE_MAILPIT` (padrão `http://localhost:8025`), e falham se o `.env` apontar para um SMTP real. Os dois somam cinco chamadas aos endpoints anônimos, que é o limite por minuto; ao receber 429, esperam e repetem.
+O CT-34 e o CT-70 conferem no Mailpit quem recebeu os avisos, e o CT-68 e o CT-69 abrem nele o link do e-mail, pelo `SMARTSTORAGE_MAILPIT` (padrão `http://localhost:8025`); os quatro falham se o `.env` apontar para um SMTP real. O CT-68 e o CT-69 somam cinco chamadas aos endpoints anônimos, que é o limite por minuto; ao receber 429, esperam e repetem.
 
 O roteiro bate na API, não no Blazor — bugs que vivem só no front, no que a tela monta e envia, passam por ele sem serem notados. Dois já aconteceram assim: `ProductId` zero vindo do estado global (os holders de `VariablesExtensions` eram inicializados com `new()`, o que anulava todo `is null`) e a data perdendo o `Kind` no `MudDatePicker`. Essa classe é coberta pelos testes de componente, não por aqui.
 

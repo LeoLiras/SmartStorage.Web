@@ -1300,6 +1300,7 @@ def ct34(ctx):
     R.exige("empresa %d." % empresa in linha, "alerta nao levou a empresa do produto",
             "esperado %d, log %r" % (empresa, linha))
     R.exige(enviado in logs_email, "EmailAPI nao registrou o envio do e-mail em 60 s")
+    _confere_avisos(pid, empresa)
     R.nota("minimo 6: alocacao e venda para 7 sem aviso, venda para 5 avisa, venda para 4 nao repete")
 
 
@@ -2460,10 +2461,11 @@ _CNPJ_CT64 = "66677788000183"
 _CNPJ_CT65 = "77788899000183"
 _CNPJ_CT66 = "88899911000143"
 _CNPJ_CT67 = "99911122000105"
+_CNPJ_CT70 = "13141516000106"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-67 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-67 e no CT-70 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -3418,6 +3420,33 @@ def _espera_email(endereco, assunto):
                "para o SMTP real" % (assunto, endereco))
 
 
+def _administradores_que_recebem(empresa):
+    return sorted(l[0] for l in sql(
+        "SELECT UseEmail FROM dbo.[User] WHERE UseComId = %d AND UseType = 1 AND UseActive = 1 "
+        "AND UseEmailConfirmed = 1 AND UseEmail <> ''" % empresa))
+
+
+def _avisos_do_produto(nome):
+    """(assunto, destinatarios) de cada e-mail que cita o produto, para quem quer que tenha ido."""
+    busca = "/api/v1/search?query=" + urllib.parse.quote('"%s"' % nome)
+    return sorted((m["Subject"], sorted(d["Address"] for d in m["To"])) for m in _mailpit(busca)["messages"])
+
+
+def _confere_avisos(pid, empresa):
+    """O aviso de produto novo e o de estoque baixo do produto, um de cada, e so para os
+    administradores da empresa dele."""
+    nome = sql("SELECT ProName FROM dbo.Product WHERE ProId = %d" % pid)[0][0]
+    quem = _administradores_que_recebem(empresa)
+    esperados = sorted([("Novo Produto Cadastrado", quem), ("Estoque abaixo do mínimo: " + nome, quem)])
+    limite = time.time() + 30
+    avisos = _avisos_do_produto(nome)
+    while len(avisos) < len(esperados) and time.time() < limite:
+        time.sleep(1)
+        avisos = _avisos_do_produto(nome)
+    R.exige(avisos == esperados, "avisos do produto %d nao foram so para os administradores da empresa %d" % (pid, empresa),
+            "esperado %s, no Mailpit %s; com EMAIL_PROVEDOR no .env eles vao para o SMTP real" % (esperados, avisos))
+
+
 def _token_do_link(email, pagina):
     """O token como a tela o recebe: pela query string do link que esta no e-mail."""
     achado = re.search(r"https?://\S+/%s\?token=([\w%%-]+)" % re.escape(pagina), email["Text"])
@@ -3490,6 +3519,34 @@ def ct69(ctx):
         R.nota("link do Mailpit, senha nova, sessao antiga derrubada e aviso de senha alterada")
     finally:
         _apaga_usuarios_de_email()
+
+
+@caso("CT-70", "O aviso de uma empresa so chega aos administradores dela")
+def ct70(ctx):
+    try:
+        empresa, outra = _abre_outra_empresa(ctx, "CT70", _CNPJ_CT70)
+        padrao = _empresa_gravada("[User]", "UseComId", "id", ctx.usuario)
+        da_padrao, da_outra = _administradores_que_recebem(padrao), _administradores_que_recebem(empresa)
+        if not da_padrao or not da_outra or set(da_padrao) & set(da_outra):
+            raise Erro("pre-condicao falhou: administradores %s e %s" % (da_padrao, da_outra))
+
+        produtos = []
+        for lado, sufixo, dona in ((ctx, "Padrao", padrao), (outra, "Outra", empresa)):
+            pid = lado.cria_produto(10, "CT70 " + sufixo, minimo=6)
+            prateleira = _cria_prateleira(lado, "CT70 " + sufixo, 10)
+            if _aloca(lado, pid, prateleira, 8, 5.0) != 200:
+                raise Erro("alocacao recusada para a empresa %d" % dona)
+            R.exige(_vende(lado, pid, entrada_de(pid, prateleira)["id"], 5) == 200,
+                    "venda que cruza o minimo recusada na empresa %d" % dona)
+            produtos.append((pid, dona))
+
+        # So depois de as duas moverem o estoque, para um aviso trocado ja ter chegado.
+        for pid, dona in produtos:
+            _confere_avisos(pid, dona)
+        R.nota("empresas %d e %d: produto novo e estoque baixo, cada um so para os administradores da propria"
+               % (padrao, empresa))
+    finally:
+        _fecha_outra_empresa(ctx)
 
 
 # --------------------------------------------------------------------------- #
