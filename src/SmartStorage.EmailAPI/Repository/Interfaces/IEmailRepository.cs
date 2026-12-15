@@ -4,7 +4,7 @@ namespace SmartStorage.EmailAPI.Repository.Interfaces
 {
     public interface IEmailRepository
     {
-        Task NewProductEmail(ProductVO product);
+        Task NewProductEmail(NewProductAlertVO alert);
 
         Task LowStockEmail(LowStockAlertVO alert);
 

@@ -10,12 +10,11 @@ using SmartStorage_Shared.VO;
 namespace SmartStorage.EmailAPI.Tests;
 
 /// <summary>
-/// Os e-mails de conta vão para o endereço do usuário (RF-40), e os avisos de estoque
-/// continuam indo para o endereço da configuração.
+/// Os e-mails de conta vão para o endereço do usuário (RF-40), e os avisos de produto novo e de
+/// estoque baixo, para os administradores que vêm na mensagem (RF-48).
 /// </summary>
 public class EnvioDeEmailTests
 {
-    private const string Configurado = "estoque@example.com";
     private const string DoUsuario = "maria@example.com";
 
     private readonly ISmtpSender _sender = Substitute.For<ISmtpSender>();
@@ -29,7 +28,6 @@ public class EnvioDeEmailTests
         var settings = new EmailSettings
         {
             Username = "smartstorage@example.com",
-            Destinatario = Configurado,
         };
         _repository = new EmailRepository(Options.Create(settings), _sender);
     }
@@ -98,19 +96,27 @@ public class EnvioDeEmailTests
         Assert.Contains("<b>Maria</b>", _enviada.TextBody);
     }
 
-    [Fact]
-    public async Task Alerta_de_estoque_continua_indo_para_o_endereco_configurado()
-    {
-        await _repository.LowStockEmail(new LowStockAlertVO { CompanyName = "Empresa", ProductName = "Caneta" });
+    private static readonly string[] Administradores = ["ana@example.com", "bia@example.com"];
 
-        Assert.Equal(Configurado, Destinatario());
+    private string[] Destinatarios() => _enviada.To.Mailboxes.Select(m => m.Address).ToArray();
+
+    [Fact]
+    public async Task Alerta_de_estoque_vai_num_e_mail_so_para_os_administradores_da_mensagem()
+    {
+        await _repository.LowStockEmail(new LowStockAlertVO { CompanyName = "Empresa", ProductName = "Caneta", Recipients = [.. Administradores] });
+
+        Assert.Equal(Administradores, Destinatarios());
+        await _sender.Received(1).SendAsync(Arg.Any<MimeMessage>());
+        Assert.Contains("Caneta", _enviada.Subject);
     }
 
     [Fact]
-    public async Task Produto_novo_continua_indo_para_o_endereco_configurado()
+    public async Task Produto_novo_vai_num_e_mail_so_para_os_administradores_da_mensagem()
     {
-        await _repository.NewProductEmail(new ProductVO { Name = "Caneta" });
+        await _repository.NewProductEmail(new NewProductAlertVO { Name = "Caneta", Descricao = "Caneta azul", Qntd = 12, Recipients = [.. Administradores] });
 
-        Assert.Equal(Configurado, Destinatario());
+        Assert.Equal(Administradores, Destinatarios());
+        await _sender.Received(1).SendAsync(Arg.Any<MimeMessage>());
+        Assert.Contains("Produto: Caneta\nDescrição: Caneta azul\nQuantidade: 12", _enviada.TextBody.Replace("\r\n", "\n"));
     }
 }

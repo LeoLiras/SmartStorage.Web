@@ -17,7 +17,6 @@ namespace SmartStorage.EmailAPI.Repository
         private readonly ISmtpSender _sender;
 
         public string Username { get; private set; }
-        public string Destinatario { get; private set; }
 
         #endregion
 
@@ -26,7 +25,6 @@ namespace SmartStorage.EmailAPI.Repository
         public EmailRepository(IOptions<EmailSettings> options, ISmtpSender sender)
         {
             Username = options.Value.Username;
-            Destinatario = options.Value.Destinatario;
             _sender = sender;
         }
 
@@ -34,18 +32,18 @@ namespace SmartStorage.EmailAPI.Repository
 
         #region Methods
 
-        public async Task NewProductEmail(ProductVO product)
+        public async Task NewProductEmail(NewProductAlertVO alert)
         {
             var subject = $"Novo Produto Cadastrado";
 
             var body = "Prezado, um novo produto foi cadastrado no estoque, seguem os dados:\n\n" +
-                $"Produto: {product.Name}\n" +
-                $"Descrição: {product.Descricao}\n" +
-                $"Quantidade: {product.Qntd}\n\n" +
+                $"Produto: {alert.Name}\n" +
+                $"Descrição: {alert.Descricao}\n" +
+                $"Quantidade: {alert.Qntd}\n\n" +
                 $"Por favor, realize a conferência.\n\n" +
                 $"Atenciosamente.";
 
-            await SendAsync(new MailboxAddress("Destino", Destinatario), subject, new TextPart("plain") { Text = body });
+            await SendAsync(alert.Recipients, subject, new TextPart("plain") { Text = body });
         }
 
         public async Task LowStockEmail(LowStockAlertVO alert)
@@ -62,7 +60,7 @@ namespace SmartStorage.EmailAPI.Repository
                 $"Por favor, providencie a reposição.\n\n" +
                 $"Atenciosamente.";
 
-            await SendAsync(new MailboxAddress("Destino", Destinatario), subject, new TextPart("plain") { Text = body });
+            await SendAsync(alert.Recipients, subject, new TextPart("plain") { Text = body });
         }
 
         // Os prazos repetem os do UserTokenServiceImplementation da AuthenticationAPI (RF-38 e
@@ -130,12 +128,20 @@ namespace SmartStorage.EmailAPI.Repository
 
         private static string Encode(string value) => WebUtility.HtmlEncode(value);
 
-        private async Task SendAsync(MailboxAddress recipient, string subject, MimeEntity body)
+        private Task SendAsync(MailboxAddress recipient, string subject, MimeEntity body)
+            => SendAsync([recipient], subject, body);
+
+        private Task SendAsync(IEnumerable<string> addresses, string subject, MimeEntity body)
+            => SendAsync(addresses.Select(a => new MailboxAddress(string.Empty, a)), subject, body);
+
+        // Um e-mail só para todos: num envio por pessoa, a falha de um repetiria o aviso aos que já
+        // receberam quando a fila o entregasse de novo.
+        private async Task SendAsync(IEnumerable<MailboxAddress> recipients, string subject, MimeEntity body)
         {
             var message = new MimeMessage();
 
             message.From.Add(new MailboxAddress("SmartStorage", Username));
-            message.To.Add(recipient);
+            message.To.AddRange(recipients);
             message.Subject = subject;
             message.Body = body;
 

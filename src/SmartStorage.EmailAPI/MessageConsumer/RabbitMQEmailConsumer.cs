@@ -46,8 +46,8 @@ namespace SmartStorage.EmailAPI.MessageConsumer
             consumer.Received += (chanel, evt) =>
             {
                 var content = Encoding.UTF8.GetString(evt.Body.ToArray());
-                ProductVO vo = JsonSerializer.Deserialize<ProductVO>(content);
-                ProcessOrder(vo).GetAwaiter().GetResult();
+                var alert = JsonSerializer.Deserialize<NewProductAlertVO>(content);
+                _repository.NewProductEmail(alert).GetAwaiter().GetResult();
                 _channel.BasicAck(evt.DeliveryTag, false);
             };
             _channel.BasicConsume(NewProductAlertVO.QueueName, false, consumer);
@@ -99,11 +99,6 @@ namespace SmartStorage.EmailAPI.MessageConsumer
                 }
             };
             _channel.BasicConsume(queueName, false, consumer);
-        }
-
-        private async Task ProcessOrder(ProductVO vo)
-        {
-            await _repository.NewProductEmail(vo);
         }
     }
 }

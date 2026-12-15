@@ -244,11 +244,12 @@ O banco já sobe com colaboradores, prateleiras, produtos e suas alocações —
 
 Quem é cadastrado precisa confirmar o e-mail antes do primeiro login, pelo link que recebe. Com o `.env` sem `EMAIL_PROVEDOR`, esse e-mail e todos os outros ficam no **Mailpit**: abra **http://localhost:8025** e clique no link por lá. Os usuários da tabela acima já vêm confirmados.
 
+Os avisos de produto novo e de estoque mínimo vão para os administradores ativos da empresa que têm e-mail confirmado. O `admin` do seed usa um endereço de exemplo, então, com um SMTP real, troque o e-mail dele em **Conta** para receber os avisos.
+
 | Variável do `.env` | Para que serve |
 |---|---|
 | `EMAIL_PROVEDOR` e `EMAIL_PORTA` | Servidor SMTP real, como `smtp.gmail.com` e `587`. Vazias, usam o Mailpit |
 | `EMAIL_USERNAME` e `EMAIL_PASSWORD` | Login no SMTP real. Com o Mailpit podem ficar vazias |
-| `EMAIL_DESTINATARIO` | Quem recebe os avisos de produto novo e de estoque mínimo. Preencha mesmo com o Mailpit |
 | `FRONTEND_BASE_URL` | Endereço do Blazor nos links dos e-mails (`Frontend:BaseUrl`). Vazia, usa `http://localhost:5000` |
 
 Depois de mudar o `.env`, recrie os dois serviços que leem essas variáveis: `docker compose up -d --force-recreate emailapi authenticationapi`.
@@ -264,7 +265,7 @@ dotnet user-secrets set "ConnectionStrings:SqlServerConnection" "<sua connection
 dotnet user-secrets set "TokenConfigurations:Secret" "<segredo do JWT>" -p SmartStorage.API/SmartStorage.API.csproj
 ```
 
-O mesmo para `SmartStorage.AIAPI`, `SmartStorage.AuthenticationAPI` e `SmartStorage.ReportsAPI`. O `SmartStorage.EmailAPI` usa `TokenConfigurations:Secret`, `Email:Username`, `Email:Password` e `Email:Destinatario` (o endereço que recebe os avisos de produto novo e de estoque mínimo). O segredo do JWT precisa ser **o mesmo em todos** — é ele que assina e valida os tokens.
+O mesmo para `SmartStorage.AIAPI`, `SmartStorage.AuthenticationAPI` e `SmartStorage.ReportsAPI`. O `SmartStorage.EmailAPI` usa `TokenConfigurations:Secret`, `Email:Username` e `Email:Password`. O segredo do JWT precisa ser **o mesmo em todos** — é ele que assina e valida os tokens.
 
 Fora do Docker, a EmailAPI envia pelo Gmail, e não pelo Mailpit. Para usar o Mailpit do compose, publique a porta SMTP dele (1025) e defina `Email:Provedor` como `localhost` e `Email:Porta` como `1025` nos user secrets. Os links dos e-mails usam o `Frontend:BaseUrl` do `appsettings.Shared.json`, que aponta para `https://localhost:5000`.
 

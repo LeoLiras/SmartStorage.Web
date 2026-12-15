@@ -130,8 +130,8 @@ public class DestinatariosDoAvisoTests
         Assert.Equal(["ana@example.com"], Assert.IsType<NewProductAlertVO>(mensagem).Recipients);
         Assert.DoesNotContain("ana@example.com", JsonSerializer.Serialize(resposta.Value));
 
-        // A EmailAPI ainda lê esta fila como ProductVO, e o texto do e-mail usa estes três campos.
-        var lido = JsonSerializer.Deserialize<ProductVO>(RabbitMQMessageSender.Serialize(mensagem));
+        // O texto do e-mail usa estes três campos.
+        var lido = JsonSerializer.Deserialize<NewProductAlertVO>(RabbitMQMessageSender.Serialize(mensagem));
         Assert.Equal(("Parafuso", "Parafuso sextavado", 12), (lido.Name, lido.Descricao, lido.Qntd));
     }
 
