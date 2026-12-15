@@ -54,7 +54,7 @@ das vendas por IA.
   as vendas
 - Como administrador, quero controlar quem acessa o sistema e com qual papel
 - Como operador, quero trabalhar o turno inteiro sem entrar de novo
-- Como usuário, quero recuperar minha senha sozinho pelo e-mail [planejado #29]
+- Como usuário, quero recuperar minha senha sozinho pelo e-mail
 - Como empresa, quero ver só os meus dados quando outras empresas usam o mesmo
   sistema
 - Como operador, quero ler o código de barras pela câmera [planejado #13]
@@ -93,8 +93,8 @@ movimentação com autor e instante.
   esse limite, e sair revoga o refresh token no servidor
 - RF-02 [feito]: toda API, exceto login e refresh, exige token válido;
   resposta 401 que o refresh não resolve leva o Blazor de volta ao login com o
-  aviso de sessão expirada. Pela #29, a confirmação de e-mail e a recuperação
-  de senha também são anônimas (RN-35)
+  aviso de sessão expirada. A confirmação de e-mail e a recuperação de senha
+  também são anônimas (RN-35)
 - RF-03 [feito]: o administrador cadastra, edita, lista e exclui usuários e
   define o papel de cada um
 - RF-59 [feito]: cadastrar um usuário mantém a sessão do
@@ -107,8 +107,8 @@ movimentação com autor e instante.
 - RF-04 [feito]: a interface esconde as ações fora do papel, e a API verifica
   o papel de novo
 - RF-41 [feito]: os endpoints de usuário respondem só com id,
-  usuário, nome completo, papel e se está ativo (com a #29, também o
-  e-mail e se está confirmado), nunca com hash de senha nem refresh
+  usuário, nome completo, papel, se está ativo, o e-mail, se está
+  confirmado e o que aguarda confirmação, nunca com hash de senha nem refresh
   token;
   listar e buscar usuários por id exige administrador, `user-by-username` sai
   da API e do gateway, e cada usuário lê os próprios dados por
@@ -123,8 +123,7 @@ movimentação com autor e instante.
   administrador definir a senha de outro usuário quanto o "Esqueci minha
   senha"; o próprio usuário trocar a senha pela conta não derruba a sessão
   dele. A troca de papel não encerra a sessão e vale no próximo refresh, em
-  até 60 minutos (RF-43). A empresa depende da #28, e o "Esqueci minha senha"
-  da #29
+  até 60 minutos (RF-43)
 
 ### Produtos
 - RF-05 [feito]: cadastro de produto com nome, descrição, imagem (PNG ou
@@ -252,13 +251,13 @@ movimentação com autor e instante.
   administrador saiu não fica sem acesso
 
 ### E-mail do usuário e senha (#29)
-- RF-38 [planejado #29]: o usuário tem e-mail, confirmado por link de uso
+- RF-38 [feito]: o usuário tem e-mail, confirmado por link de uso
   único válido por 24 horas; trocar o e-mail exige confirmar o novo endereço,
   e até lá o antigo continua valendo
-- RF-39 [planejado #29]: "Esqueci minha senha" envia um link de uso único
+- RF-39 [feito]: "Esqueci minha senha" envia um link de uso único
   válido por 30 minutos, que define a senha nova e derruba as sessões abertas
   na hora (RF-46)
-- RF-40 [planejado #29]: os e-mails de confirmação, de redefinição e de aviso
+- RF-40 [feito]: os e-mails de confirmação, de redefinição e de aviso
   de senha alterada vão para o endereço do usuário
 
 ### Interface
@@ -374,10 +373,10 @@ movimentação com autor e instante.
   letra, um número e um caractere especial (qualquer um que não seja letra,
   número ou espaço), diferente da atual; a API confere em todo cadastro e
   troca de senha, e a tela repete a mesma regra
-- RN-35 [planejado #29]: os endpoints anônimos de senha e confirmação
+- RN-35 [feito]: os endpoints anônimos de senha e confirmação
   respondem igual exista o usuário ou não, e limitam as tentativas
-- RN-36 [planejado #29]: o banco guarda só o hash do token enviado por e-mail
-- RN-37 [planejado #29]: quem tem e-mail cadastrado e não confirmado não faz
+- RN-36 [feito]: o banco guarda só o hash do token enviado por e-mail
+- RN-37 [feito]: quem tem e-mail cadastrado e não confirmado não faz
   login; usuário antigo sem e-mail continua entrando
 - RN-38 [feito]: só a recusa de regra de negócio devolve o motivo ao
   cliente, com 400; erro inesperado responde 500 com mensagem genérica e o
