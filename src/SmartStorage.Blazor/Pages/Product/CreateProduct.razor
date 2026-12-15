@@ -4,7 +4,6 @@
 @inject IProductService productService
 @inject ShowDialog ShowDialog
 @inject VariablesExtensions app
-@inject IEmailService email
 
 <MudText Typo="Typo.h5" Class="app-page-title mt-2">Novo produto</MudText>
 
@@ -21,8 +20,6 @@
             var result = await productService.CreateProduct(product);
 
             await ShowDialog.ShowDialogAsync("Produto criado com sucesso.", "Sucesso", app.productsInStockPage, EDialogStates.Success);
-
-            //email.NewProductEmail(product);
 
             StateHasChanged();
         }

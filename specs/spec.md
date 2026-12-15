@@ -552,11 +552,6 @@ decidida numa revisão desta spec ([decidido]).
 ### Código (sem issue)
 - As mensagens de validação da AuthenticationAPI estão em inglês ("Username
   and password are required.", "Invalid client request!")
-- `POST /api/storage/email/v1/new-product` está roteado no gateway, mas
-  ninguém o chama: a chamada em `CreateProduct.razor` está comentada e o
-  `IEmailService` do Blazor ficou sem uso. Ele deixa o administrador
-  disparar o e-mail de produto novo pelo navegador, por fora da fila. Sai na
-  #39, junto com o `Email:Destinatario` (RF-48)
 
 ### Falhas (sem issue)
 - Cadastrar produto com o RabbitMQ fora do ar grava o produto e responde 400:

@@ -1827,48 +1827,6 @@
       ]
     },
     {
-      "name": "E-mail",
-      "description": "Envio direto de e-mail.",
-      "item": [
-        {
-          "name": "Enviar e-mail de produto novo",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/storage/email/v1/new-product",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "storage",
-                "email",
-                "v1",
-                "new-product"
-              ]
-            },
-            "description": "Envia na hora, por SMTP, o aviso de produto novo. Atenção: com o .env preenchido, o e-mail é enviado de verdade. Papel exigido: Administrador.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Produto de Exemplo do Postman\",\n  \"descricao\": \"Aviso de exemplo da coleção do Postman.\",\n  \"qntd\": 5\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
       "name": "Empresas",
       "description": "Cadastro das empresas, só para o administrador geral. Antes, troque o usuário e a senha do ambiente para admingeral e admingeral123 e rode \"Entrar\" de novo. Empresa não tem exclusão, só é desativada.",
       "item": [

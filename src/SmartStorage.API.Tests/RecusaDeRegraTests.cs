@@ -186,8 +186,11 @@ public class RecusaDeRegraTests
         // Um catch que devolve BadRequest(ex.Message) passaria na frente do tratador e voltaria a vazar texto interno com 400.
         var pasta = PastaDaSolution();
 
+        // A EmailAPI só consome filas e não tem controllers.
         var capturam = Servicos
-            .SelectMany(s => Directory.EnumerateFiles(Path.Combine(pasta.FullName, s, "Controllers"), "*.cs", SearchOption.AllDirectories))
+            .Select(s => Path.Combine(pasta.FullName, s, "Controllers"))
+            .Where(Directory.Exists)
+            .SelectMany(c => Directory.EnumerateFiles(c, "*.cs", SearchOption.AllDirectories))
             .Where(f => File.ReadAllText(f).Contains("catch (Exception"))
             .Select(f => Path.GetRelativePath(pasta.FullName, f))
             .ToList();

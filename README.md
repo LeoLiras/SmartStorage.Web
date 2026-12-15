@@ -20,7 +20,7 @@ O foco do projeto não é o domínio em si — é a **arquitetura**. Cada respon
 | | |
 |---|---|
 | **7 serviços** de aplicação | **11 containers** orquestrados |
-| **~16.000 linhas** de C# e Razor | **35 rotas** roteadas pelo gateway |
+| **~16.000 linhas** de C# e Razor | **56 rotas** roteadas pelo gateway |
 | **353 commits** desde abril de 2025 | **1 comando** para subir tudo |
 
 ---
@@ -141,7 +141,6 @@ flowchart TB
     GW --> CORE
     GW --> REP
     GW --> AI
-    GW --> MAIL
     AUTH --> DB
     CORE --> DB
     REP --> DB
@@ -154,7 +153,7 @@ flowchart TB
     MIG == "migrations + seed" ==> DB
 ```
 
-O **gateway** é a única porta de entrada: o front não conhece o endereço de nenhum serviço, só o dele. São 35 rotas mapeadas no Ocelot — o CRUD completo do domínio mais autenticação, relatórios, IA e e-mail —, o que deixa CORS, roteamento e a superfície exposta ao navegador em um lugar só.
+O **gateway** é a única porta de entrada: o front não conhece o endereço de nenhum serviço, só o dele. São 56 rotas mapeadas no Ocelot — o CRUD completo do domínio mais autenticação, relatórios e IA —, o que deixa CORS, roteamento e a superfície exposta ao navegador em um lugar só.
 
 A comunicação entre serviços é assíncrona onde faz sentido: criar um produto publica um evento no **RabbitMQ**, e o envio de e-mail acontece fora do ciclo da requisição — o usuário não espera pelo SMTP.
 
@@ -284,7 +283,7 @@ A pasta [`docs/postman`](docs/postman) traz uma requisição para cada rota do g
 
 No ambiente **Local**, o gateway responde em HTTPS com o certificado de desenvolvimento, então é preciso desligar a verificação de SSL em **Settings › General › SSL certificate verification**.
 
-Os corpos e IDs de exemplo valem para um banco recém-criado pelo seed, com a coleção rodada na ordem; em um banco já usado, ajuste as variáveis da coleção. Rodar a coleção altera os dados, e **Cadastrar produto** e **Enviar e-mail de produto novo** enviam e-mails: para o Mailpit, ou de verdade se o `.env` tiver `EMAIL_PROVEDOR`.
+Os corpos e IDs de exemplo valem para um banco recém-criado pelo seed, com a coleção rodada na ordem; em um banco já usado, ajuste as variáveis da coleção. Rodar a coleção altera os dados, e **Cadastrar produto** envia e-mail: para o Mailpit, ou de verdade se o `.env` tiver `EMAIL_PROVEDOR`.
 
 </details>
 

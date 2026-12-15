@@ -77,13 +77,13 @@ Cada projeto executável tem seu próprio `UserSecretsId`. Os `appsettings.json`
 
 ### O gateway é a única porta de entrada
 
-O Blazor não conhece o endereço de nenhum serviço — as cinco chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 57 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
+O Blazor não conhece o endereço de nenhum serviço — as quatro chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 56 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
 
 **Os dois arquivos precisam declarar as rotas na mesma ordem.** A configuração JSON do .NET faz merge de arrays por índice, então `appsettings.Docker.json` só sobrescreve corretamente se cada rota estiver na mesma posição e com todos os campos redeclarados. Ao adicionar um endpoint, edite os dois e acrescente a requisição na coleção do Postman (`docs/postman/SmartStorage.postman_collection.json`); rota alterada ou removida muda nos três no mesmo commit, inclusive quando só muda o corpo, a query ou o papel exigido.
 
 `SmartStorage.APIGateway.Tests` confere isso no `dotnet test`, lendo os arquivos do repositório: os dois `appsettings` declaram as mesmas rotas na mesma ordem, cada rota tem exatamente uma requisição na coleção e nenhuma requisição fica sem rota. A comparação é por método e caminho, sem a query string e com `{id}` e `{{productId}}` valendo como o mesmo trecho; corpo, papel e campos do downstream não são conferidos.
 
-Cuidado com as portas: as rotas de **dev** apontam para as portas **HTTPS** dos serviços (5100, 5102, 5104, 5106, 5202), que são diferentes das portas publicadas pelo compose (5100, 5103, 5105, 5107, 5202).
+Cuidado com as portas: as rotas de **dev** apontam para as portas **HTTPS** dos serviços (5100, 5102, 5104, 5202), que são diferentes das portas publicadas pelo compose (5100, 5103, 5105, 5202).
 
 ### Camadas da API core (`src/SmartStorage.API/`)
 
@@ -101,7 +101,7 @@ Listagem paginada é opcional por query string: `GET /sales/v1?page=1&pageSize=1
 
 ### Chamadas do Blazor à API
 
-Cada domínio da API principal tem um serviço tipado, como os de IA, relatórios, e-mail e autenticação; o antigo `ApiExtensions` genérico, que escolhia o endpoint pelo tipo do VO, saiu com a #22. `ISaleService`/`SaleService` cobre vendas, carrinho, cancelamento e devolução; `IShelfService`/`ShelfService` cobre prateleiras e alocações (listas, página, alocação individual e em lote, desfazer com `PUT` sem corpo, transferência e inventário); `IProductService`/`ProductService` cobre produtos (o ajuste de estoque segue dentro do `PUT` do produto); `IEmployeeService`/`EmployeeService` só lista funcionários; `IInvoiceService`/`InvoiceService` pede a prévia da NF-e e a importa; `ICompanyService`/`CompanyService` cobre o cadastro de empresas, que é da AuthenticationAPI. Cada serviço expõe apenas as rotas que as telas usam.
+Cada domínio da API principal tem um serviço tipado, como os de IA, relatórios e autenticação; o antigo `ApiExtensions` genérico, que escolhia o endpoint pelo tipo do VO, saiu com a #22. `ISaleService`/`SaleService` cobre vendas, carrinho, cancelamento e devolução; `IShelfService`/`ShelfService` cobre prateleiras e alocações (listas, página, alocação individual e em lote, desfazer com `PUT` sem corpo, transferência e inventário); `IProductService`/`ProductService` cobre produtos (o ajuste de estoque segue dentro do `PUT` do produto); `IEmployeeService`/`EmployeeService` só lista funcionários; `IInvoiceService`/`InvoiceService` pede a prévia da NF-e e a importa; `ICompanyService`/`CompanyService` cobre o cadastro de empresas, que é da AuthenticationAPI. Cada serviço expõe apenas as rotas que as telas usam.
 
 Cada serviço tem interface em `Services/IServices`, é registrado no `Program.cs` com `AddHttpClient`, `AuthHandler` (token do `localStorage` por requisição) e `SessionExpiredHandler` (401 leva ao login), e trata a resposta com `HttpResponseExtensions`: `ReadApiAsync` lança `ApiException` com o status e a mensagem da API, `ReadApiPageAsync` lê o `X-Total-Count` e `WithPage` monta a query de paginação. Nos testes, registre o serviço sobre `api.Cliente()`.
 

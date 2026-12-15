@@ -28,10 +28,6 @@ builder.Services.AddHttpClient<IReportsService, ReportsService>(c =>
                 c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:ReportsAPI"])
             ).AddHttpMessageHandler<AuthHandler>().AddHttpMessageHandler<SessionExpiredHandler>().AddHttpMessageHandler<RefreshHandler>();
 
-builder.Services.AddHttpClient<IEmailService, EmailService>(c =>
-                c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:EmailAPI"])
-            ).AddHttpMessageHandler<AuthHandler>().AddHttpMessageHandler<SessionExpiredHandler>().AddHttpMessageHandler<RefreshHandler>();
-
 builder.Services.AddHttpClient<IAiService, AiService>(c =>
                 c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:AIAPI"])
             ).AddHttpMessageHandler<AuthHandler>().AddHttpMessageHandler<SessionExpiredHandler>().AddHttpMessageHandler<RefreshHandler>();
