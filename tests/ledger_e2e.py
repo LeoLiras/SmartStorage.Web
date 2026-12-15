@@ -2451,7 +2451,7 @@ def ct58(ctx):
 _PREFIXO_USUARIO_EMPRESA = "zz_ensaio_emp_"
 _SENHA_EMPRESA = "Ensaio@123"
 # CNPJs de exemplo com os digitos verificadores certos, diferentes do da empresa padrao.
-_CNPJ_CT59 = "11444777000161"
+_CNPJ_CT59 = "12131415000183"
 _CNPJ_CT60 = "22233344000183"
 _CNPJ_CT61 = "33344455000183"
 _CNPJ_CT62 = "44455566000183"
