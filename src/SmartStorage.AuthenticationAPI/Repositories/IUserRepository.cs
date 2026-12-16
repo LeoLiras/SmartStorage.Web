@@ -14,6 +14,8 @@ namespace SmartStorage.AuthenticationAPI.Repositories
 
         List<User> FindCompanyAdmins(int companyId);
 
+        User FindAdminById(long userId);
+
         string FindCompanyName(int companyId);
 
         bool IsCompanyActive(int companyId);

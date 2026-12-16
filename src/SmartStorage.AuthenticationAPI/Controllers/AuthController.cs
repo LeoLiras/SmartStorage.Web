@@ -118,12 +118,12 @@ namespace SmartStorage.AuthenticationAPI.Controllers
         }
 
         [HttpPut("{userId}/password")]
-        [Authorize(Roles = Role.Admin)]
+        [Authorize(Roles = $"{Role.Admin},{Role.GeneralAdmin}")]
         public IActionResult SetUserPassword(long userId, [FromBody] UserPasswordVO data)
         {
             _logger.LogInformation("Attempting to set the password of user: {userId}", userId);
 
-            var updated = _userAuthService.SetPassword(userId, User.Identity?.Name, data);
+            var updated = _userAuthService.SetPassword(userId, User.Identity?.Name, User.IsInRole(Role.GeneralAdmin), data);
 
             _logger.LogInformation("Password of user {userId} set successfully", userId);
 
@@ -131,10 +131,10 @@ namespace SmartStorage.AuthenticationAPI.Controllers
         }
 
         [HttpPatch("{userId}/active")]
-        [Authorize(Roles = Role.Admin)]
+        [Authorize(Roles = $"{Role.Admin},{Role.GeneralAdmin}")]
         public IActionResult SetUserActive(long userId, [FromBody] UserActiveVO data)
         {
-            var updated = _userAuthService.SetActive(userId, User.Identity?.Name, data);
+            var updated = _userAuthService.SetActive(userId, User.Identity?.Name, User.IsInRole(Role.GeneralAdmin), data);
 
             _logger.LogInformation("User {userId} active set to {active}", userId, updated.UseActive);
 

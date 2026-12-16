@@ -15,8 +15,8 @@ namespace SmartStorage.AuthenticationAPI.Services
         User Update(User user);
         User UpdateUser(long userId, UserUpdateVO data);
         User UpdateMyAccount(string username, MyAccountUpdateVO data);
-        User SetPassword(long userId, string requesterUsername, UserPasswordVO data);
-        User SetActive(long userId, string requesterUsername, UserActiveVO data);
+        User SetPassword(long userId, string requesterUsername, bool byGeneralAdmin, UserPasswordVO data);
+        User SetActive(long userId, string requesterUsername, bool byGeneralAdmin, UserActiveVO data);
 
         void DeleteUser(int userId);
     }

@@ -36,14 +36,23 @@ namespace SmartStorage.AuthenticationAPI.Repositories.Implementations
             return CompanyAdmins(_context.Users, companyId).ToList();
         }
 
-        // Sem o filtro de empresa, porque o administrador geral gerencia os administradores das
-        // outras (RF-49, D-41). A empresa e o tipo vão explícitos: sem eles, sairiam os usuários
-        // comuns dela, que ele não vê, ou os de todas as empresas.
+        // Só para o administrador geral: o da empresa usa o FindById, que fica preso na dele.
+        public User FindAdminById(long userId)
+        {
+            return Admins(_context.Users).SingleOrDefault(u => u.Id == userId);
+        }
+
         public static IQueryable<User> CompanyAdmins(IQueryable<User> users, int companyId)
         {
-            return users.IgnoreQueryFilters()
-                .Where(u => u.UseComId == companyId && u.UseType == TipoUsuario.Administrador)
-                .OrderBy(u => u.Username);
+            return Admins(users).Where(u => u.UseComId == companyId).OrderBy(u => u.Username);
+        }
+
+        // Sem o filtro de empresa, porque o administrador geral gerencia os administradores das
+        // outras (RF-49, D-41). O tipo vai explícito: sem ele, sairiam os usuários comuns, que ele
+        // não vê nem gerencia.
+        public static IQueryable<User> Admins(IQueryable<User> users)
+        {
+            return users.IgnoreQueryFilters().Where(u => u.UseType == TipoUsuario.Administrador);
         }
 
         public string FindCompanyName(int companyId)

@@ -75,6 +75,17 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return user;
         }
 
+        // O administrador geral alcança os administradores de qualquer empresa e mais ninguém: o
+        // usuário comum responde como inexistente até na empresa dele (RF-49, D-41).
+        private User FindManagedUser(long userId, bool byGeneralAdmin)
+        {
+            if (!byGeneralAdmin)
+                return FindCompanyUser(userId);
+
+            return _repository.FindAdminById(userId)
+                ?? throw new BusinessException(UserNotFoundMessage);
+        }
+
         private static void EnsurePasswordPolicy(string password)
         {
             var reason = PasswordPolicy.Validate(password);
@@ -220,14 +231,14 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return saved;
         }
 
-        public User SetPassword(long userId, string requesterUsername, UserPasswordVO data)
+        public User SetPassword(long userId, string requesterUsername, bool byGeneralAdmin, UserPasswordVO data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
 
             if (string.IsNullOrWhiteSpace(data.NewPassword))
                 throw new BusinessException("A nova senha é obrigatória.");
 
-            var user = FindCompanyUser(userId);
+            var user = FindManagedUser(userId, byGeneralAdmin);
 
             // A própria senha só muda com a atual, pelo my-account (RF-03a).
             if (user.Username == requesterUsername)
@@ -243,14 +254,14 @@ namespace SmartStorage.AuthenticationAPI.Services.Implementations
             return _repository.Update(user);
         }
 
-        public User SetActive(long userId, string requesterUsername, UserActiveVO data)
+        public User SetActive(long userId, string requesterUsername, bool byGeneralAdmin, UserActiveVO data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
 
             if (data.Active is not bool active)
                 throw new BusinessException("Informe se o usuário fica ativo.");
 
-            var user = FindCompanyUser(userId);
+            var user = FindManagedUser(userId, byGeneralAdmin);
 
             if (!active && user.Username == requesterUsername)
                 throw new BusinessException("Você não pode desativar a própria conta.");
