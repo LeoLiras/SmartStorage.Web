@@ -20,7 +20,7 @@ O foco do projeto não é o domínio em si — é a **arquitetura**. Cada respon
 | | |
 |---|---|
 | **7 serviços** de aplicação | **11 containers** orquestrados |
-| **~16.000 linhas** de C# e Razor | **56 rotas** roteadas pelo gateway |
+| **~16.000 linhas** de C# e Razor | **58 rotas** roteadas pelo gateway |
 | **353 commits** desde abril de 2025 | **1 comando** para subir tudo |
 
 ---
@@ -153,7 +153,7 @@ flowchart TB
     MIG == "migrations + seed" ==> DB
 ```
 
-O **gateway** é a única porta de entrada: o front não conhece o endereço de nenhum serviço, só o dele. São 56 rotas mapeadas no Ocelot — o CRUD completo do domínio mais autenticação, relatórios e IA —, o que deixa CORS, roteamento e a superfície exposta ao navegador em um lugar só.
+O **gateway** é a única porta de entrada: o front não conhece o endereço de nenhum serviço, só o dele. São 58 rotas mapeadas no Ocelot — o CRUD completo do domínio mais autenticação, relatórios e IA —, o que deixa CORS, roteamento e a superfície exposta ao navegador em um lugar só.
 
 A comunicação entre serviços é assíncrona onde faz sentido: criar um produto publica um evento no **RabbitMQ**, e o envio de e-mail acontece fora do ciclo da requisição — o usuário não espera pelo SMTP.
 

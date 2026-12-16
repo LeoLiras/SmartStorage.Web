@@ -40,7 +40,7 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 70 casos, ~9 min
+python tests/ledger_e2e.py              # os 71 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -77,7 +77,7 @@ Cada projeto executável tem seu próprio `UserSecretsId`. Os `appsettings.json`
 
 ### O gateway é a única porta de entrada
 
-O Blazor não conhece o endereço de nenhum serviço — as quatro chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 56 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
+O Blazor não conhece o endereço de nenhum serviço — as quatro chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 58 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
 
 **Os dois arquivos precisam declarar as rotas na mesma ordem.** A configuração JSON do .NET faz merge de arrays por índice, então `appsettings.Docker.json` só sobrescreve corretamente se cada rota estiver na mesma posição e com todos os campos redeclarados. Ao adicionar um endpoint, edite os dois e acrescente a requisição na coleção do Postman (`docs/postman/SmartStorage.postman_collection.json`); rota alterada ou removida muda nos três no mesmo commit, inclusive quando só muda o corpo, a query ou o papel exigido.
 
@@ -176,7 +176,7 @@ Entidade nova com dado de empresa precisa do filtro e de um caso em `FiltroPorEm
 
 No Blazor, o `VariablesExtensions` vive enquanto a aba estiver aberta, e sair e entrar não recarrega a página. Por isso o `AuthService` chama o `Clear()` dele em toda entrada e saída, antes de avisar as telas: sem isso, quem entrava em seguida via os colaboradores da empresa anterior. Propriedade nova ali entra no `Clear()`, e o `TrocaDeUsuarioTests` falha se faltar.
 
-Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco; o CT-65 desativa uma, o CT-66 cadastra outra pela API, e o CT-67 confere que o administrador não lista, edita, desativa nem exclui usuário da outra.
+Os CT-59 a CT-64 do roteiro conferem a separação pelo gateway, com uma segunda empresa criada no banco; o CT-65 desativa uma, o CT-66 cadastra outra pela API, o CT-67 confere que o administrador não lista, edita, desativa nem exclui usuário da outra, e o CT-71, que o administrador geral gerencia os administradores de uma empresa sem ver os dados nem os usuários comuns dela.
 
 O cadastro de empresas (`/api/companies/v1`, na AuthenticationAPI) é só do `AdministradorGeral`. O `POST` cria a empresa, o colaborador padrão e o primeiro administrador, **tudo ou nada**: `CompanyServiceImplementation` valida tudo antes, e o `CompanyRepository.CreateNewCompany` grava numa transação em duas etapas, porque o `SaveChanges` poria na empresa de quem cadastra os registros que fossem com o `ComId` ainda zerado. O CNPJ vai sem pontuação e é conferido pelo `CnpjPolicy`. Empresa não tem exclusão, e a do administrador geral não pode ser desativada. A lista não conta os usuários de cada empresa, porque isso furaria o filtro. `GET` e `POST /api/companies/v1/{companyId}/admins` (#40) listam, com os inativos, e cadastram os administradores de qualquer empresa; os usuários comuns dela nunca aparecem. Para desativar, reativar e redefinir a senha deles, o administrador geral usa as mesmas rotas do administrador da empresa (`PATCH /api/auth/v1/{userId}/active` e `PUT /api/auth/v1/{userId}/password`), que para ele só alcançam alvo `Administrador`: o usuário comum responde como inexistente, até na empresa dele. No Blazor, as telas `/companies`, `/companies/new` e `/companies/edit/{id}` e o menu Empresas são só do administrador geral; o `CompanyForm` aceita o CNPJ com pontuação e o envia sem ela (`CnpjText`).
 

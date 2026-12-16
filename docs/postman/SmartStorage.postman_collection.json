@@ -1975,6 +1975,64 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Listar administradores da empresa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1/{{newCompanyId}}/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1",
+                "{{newCompanyId}}",
+                "admins"
+              ]
+            },
+            "description": "Lista os administradores da empresa criada pelo exemplo, inclusive os inativos, sem senha nem refresh token. Os usuários comuns dela nunca aparecem. Empresa inexistente responde 400 \"Empresa não encontrada com o ID informado\". Papel exigido: Administrador geral; os demais recebem 403."
+          },
+          "response": []
+        },
+        {
+          "name": "Cadastrar administrador da empresa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/companies/v1/{{newCompanyId}}/admins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "companies",
+                "v1",
+                "{{newCompanyId}}",
+                "admins"
+              ]
+            },
+            "description": "Cadastra mais um administrador na empresa criada pelo exemplo, com as mesmas regras do primeiro: usuário e e-mail não podem repetir em nenhuma empresa, a senha segue a regra de senha, e ele só entra depois de confirmar o e-mail pelo link que recebe. O papel é sempre Administrador e a empresa é a da rota, mesmo que venham no corpo. Para desativar, reativar ou redefinir a senha dele, use \"Ativar ou desativar usuário\" e \"Definir senha do usuário\" com o id da resposta. Papel exigido: Administrador geral; os demais recebem 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"postman.admin\",\n  \"fullName\": \"Segundo Administrador de Exemplo\",\n  \"password\": \"Exemplo@123\",\n  \"email\": \"postman.admin@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
         }
       ]
     }

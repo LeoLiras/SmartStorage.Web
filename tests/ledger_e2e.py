@@ -2462,10 +2462,11 @@ _CNPJ_CT65 = "77788899000183"
 _CNPJ_CT66 = "88899911000143"
 _CNPJ_CT67 = "99911122000105"
 _CNPJ_CT70 = "13141516000106"
+_CNPJ_CT71 = "14151617000112"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-67 e no CT-70 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-67, no CT-70 e no CT-71 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -3545,6 +3546,101 @@ def ct70(ctx):
             _confere_avisos(pid, dona)
         R.nota("empresas %d e %d: produto novo e estoque baixo, cada um so para os administradores da propria"
                % (padrao, empresa))
+    finally:
+        _fecha_outra_empresa(ctx)
+
+
+@caso("CT-71", "O administrador geral gerencia os administradores das empresas sem ver os dados delas")
+def ct71(ctx):
+    nome = "%s %s CT71" % (PREFIXO, EXECUCAO)
+    empresas = "/api/companies/v1"
+
+    def corpo_de(username):
+        return {"username": username, "fullName": nome, "password": _SENHA_EMPRESA, "email": _email_de(username)}
+
+    try:
+        empresa, outra = _abre_outra_empresa(ctx, "CT71", _CNPJ_CT71)
+        admins = "%s/%d/admins" % (empresas, empresa)
+        geral = copy.copy(ctx)
+        geral.token = entrar(USUARIO_GERAL, SENHA_GERAL)
+
+        # Um de cada dado da outra empresa, montado pelo administrador dela.
+        alheio = {"produto": outra.cria_produto(5, "CT71"), "prateleira": _cria_prateleira(outra, "CT71", 10),
+                  "colaborador": outra.funcionario}
+        if _aloca(outra, alheio["produto"], alheio["prateleira"], 3, 9.0) != 200:
+            raise Erro("pre-condicao falhou: alocacao recusada")
+        alheio["entrada"] = entrada_de(alheio["produto"], alheio["prateleira"])["id"]
+        if _vende(outra, alheio["produto"], alheio["entrada"], 1) != 200:
+            raise Erro("pre-condicao falhou: venda recusada")
+        alheio["venda"] = int(sql("SELECT MAX(SalId) FROM dbo.Sale WHERE SalEntId=%d" % alheio["entrada"])[0][0])
+        comum = _PREFIXO_USUARIO_EMPRESA + "CT71C_" + EXECUCAO
+        status, corpo = outra.api("POST", "/api/auth/v1/create", {
+            "username": comum, "password": _SENHA_EMPRESA, "email": _email_de(comum), "fullname": nome, "type": 0})
+        if status != 200:
+            raise Erro("usuario comum nao cadastrado (HTTP %s): %s" % (status, _mensagem(corpo)))
+        id_comum = id_do_usuario(comum)
+
+        # As rotas do geral sao fechadas ate para o administrador da propria empresa pedida.
+        segundo = _PREFIXO_USUARIO_EMPRESA + "CT71B_" + EXECUCAO
+        antes = {t: _retrato(t) for t in ("Company", "[User]")}
+        do_geral = [
+            ("GET", empresas, None), ("GET", "%s/%d" % (empresas, empresa), None),
+            ("POST", empresas, {"name": nome, "cnpj": _CNPJ_CT66, "admin": corpo_de(segundo)}),
+            ("PUT", "%s/%d" % (empresas, empresa), {"name": nome + " Alheia", "cnpj": _CNPJ_CT71}),
+            ("PATCH", "%s/%d/active" % (empresas, empresa), {"active": False}),
+            ("GET", admins, None), ("POST", admins, corpo_de(segundo))]
+        for lado, quem in ((ctx, "administrador da empresa padrao"), (outra, "administrador da outra empresa")):
+            for metodo, caminho, corpo in do_geral:
+                status, _ = lado.api(metodo, caminho, corpo)
+                R.exige(status == 403, "%s nao recebeu 403 em %s %s" % (quem, metodo, caminho), "HTTP %s" % status)
+        for tabela, retrato in antes.items():
+            R.exige(_retrato(tabela) == retrato, "as chamadas com 403 mudaram a tabela %s" % tabela)
+
+        # O caminho feliz: cadastra na empresa pedida, e a lista traz so os administradores dela.
+        status, corpo = geral.api("POST", admins, corpo_de(segundo))
+        if not R.exige(status == 200 and isinstance(corpo, dict), "cadastro de administrador recusado ao geral",
+                       "HTTP %s: %s" % (status, _mensagem(corpo))):
+            return
+        id_segundo = corpo["id"]
+        R.exige(_empresa_gravada("[User]", "UseComId", "id", id_segundo) == empresa,
+                "o administrador novo nao ficou na empresa pedida")
+        lista = _ids(geral.token, admins)
+        R.exige(lista == {outra.usuario, id_segundo}, "a lista nao traz so os administradores da empresa",
+                "esperado %s, veio %s; o usuario comum e o %d" % (sorted({outra.usuario, id_segundo}), sorted(lista), id_comum))
+
+        # Desativar e trocar a senha derrubam a sessao dele na hora, e reativar devolve o acesso.
+        _confirma_email(segundo)
+        token = entrar(segundo, _SENHA_EMPRESA)
+        conta = "/api/auth/v1/%d" % id_segundo
+        status, corpo = geral.api("PATCH", conta + "/active", {"active": False})
+        R.exige(status == 200, "o geral nao desativou o administrador", "HTTP %s: %s" % (status, _mensagem(corpo)))
+        R.exige(_acessos(token) == (401, 401), "o administrador desativado continuou com a sessao")
+        status, corpo = geral.api("PATCH", conta + "/active", {"active": True})
+        R.exige(status == 200, "o geral nao reativou o administrador", "HTTP %s: %s" % (status, _mensagem(corpo)))
+        token = entrar(segundo, _SENHA_EMPRESA)
+        status, corpo = geral.api("PUT", conta + "/password", {"newPassword": "Trocada@123"})
+        R.exige(status == 200, "o geral nao trocou a senha do administrador", "HTTP %s: %s" % (status, _mensagem(corpo)))
+        R.exige(_acessos(token) == (401, 401), "a sessao sobreviveu a troca de senha")
+        R.exige(_acessos(entrar(segundo, "Trocada@123")) == (200, 200), "a senha nova nao da acesso")
+
+        # O que o geral nao ve: os dados da outra empresa, na lista e pelo id, e os usuarios comuns dela.
+        antes = _retrato("[User]")
+        for entidade, caminho in (("produto", "/api/storage/products/v1"), ("prateleira", "/api/storage/shelf/v1"),
+                                  ("entrada", "/api/storage/shelf/v1/allocation"), ("venda", "/api/storage/sales/v1"),
+                                  ("colaborador", "/api/storage/employees/v1")):
+            R.exige(alheio[entidade] in _ids(outra.token, caminho), "a outra empresa nao ve %s dela" % entidade)
+            R.exige(alheio[entidade] not in _ids(geral.token, caminho),
+                    "o geral ve %s %d da outra na lista" % (entidade, alheio[entidade]))
+        por_id = _exige_como_inexistente(geral, "o administrador geral", alheio,
+                                         lambda i: [r for r in _rotas_por_id(nome, i) if r[1] == "GET"])
+        por_id += _exige_como_inexistente(geral, "o administrador geral", {"usuario": id_comum},
+                                          lambda i: [r for r in _rotas_de_usuario(nome, i) if r[1] in ("PUT", "PATCH")])
+        for caminho in ("/api/auth/v1", "/api/auth/v1/%d" % id_comum):
+            status, _ = geral.api("GET", caminho)
+            R.exige(status == 403, "o geral le usuarios em %s" % caminho, "HTTP %s" % status)
+        R.exige(_retrato("[User]") == antes, "as tentativas do geral mudaram a tabela [User]")
+        R.nota("empresa %d: administradores %d e %d, usuario comum %d escondido; %d ids alheios tratados como inexistentes"
+               % (empresa, outra.usuario, id_segundo, id_comum, por_id))
     finally:
         _fecha_outra_empresa(ctx)
 
