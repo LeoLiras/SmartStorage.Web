@@ -65,6 +65,22 @@ namespace SmartStorage.Blazor.Services
             return await response.ReadApiAsync<CompanyVO>();
         }
 
+        public async Task<List<UserAccountVO>> GetCompanyAdmins(int companyId)
+        {
+            var response = await _client.GetAsync($"{BasePath}/{companyId}/admins");
+
+            return await response.ReadApiAsync<List<UserAccountVO>>();
+        }
+
+        public async Task<UserAccountVO> CreateCompanyAdmin(int companyId, CompanyAdminVO admin)
+        {
+            ArgumentNullException.ThrowIfNull(admin);
+
+            var response = await _client.PostAsJsonAsync($"{BasePath}/{companyId}/admins", admin);
+
+            return await response.ReadApiAsync<UserAccountVO>();
+        }
+
         #endregion
     }
 }

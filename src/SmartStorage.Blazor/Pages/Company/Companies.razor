@@ -39,6 +39,7 @@
         <MudTd DataLabel="Cadastro" Class="num">@context.DateRegister.ToString("dd/MM/yyyy")</MudTd>
         <MudTd DataLabel="Ações" Class="app-cell-actions">
             <MudTooltip Text="Editar"><MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Secondary" aria-label="@($"Editar {context.Name}")" Href="@($"companies/edit/{context.Id}")"></MudIconButton></MudTooltip>
+            <MudTooltip Text="Administradores"><MudIconButton Icon="@Icons.Material.Filled.ManageAccounts" Color="Color.Secondary" aria-label="@($"Administradores de {context.Name}")" Href="@($"companies/{context.Id}/admins")"></MudIconButton></MudTooltip>
             @if (!context.Active)
             {
                 <MudTooltip Text="Reativar"><MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" aria-label="@($"Reativar {context.Name}")" OnClick="@(() => SetActive(context, true))"></MudIconButton></MudTooltip>

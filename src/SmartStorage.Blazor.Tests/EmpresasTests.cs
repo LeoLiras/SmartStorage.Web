@@ -167,6 +167,17 @@ public class EmpresasTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void Cada_empresa_leva_aos_administradores_dela()
+    {
+        Monta();
+
+        var cut = AbreLista();
+
+        Assert.Equal("companies/2/admins", cut.Find("[aria-label='Administradores de Ferragens Sul']").GetAttribute("href"));
+        Assert.Single(cut.FindAll("[aria-label='Administradores de SmartStorage']"));
+    }
+
+    [Fact]
     public void Desativar_confirma_envia_active_false_e_atualiza_a_linha()
     {
         var api = Monta();

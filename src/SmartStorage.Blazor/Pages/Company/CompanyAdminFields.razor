@@ -1,0 +1,48 @@
+@using SmartStorage.Shared.Validation
+@using SmartStorage.Shared.VO
+
+@* Os campos do administrador, no cadastro da empresa e no de mais um administrador dela. *@
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" sm="7">
+        <MudTextField @bind-Value="Admin.FullName" T="string" Label="Nome Completo" MaxLength="120" Required="true" RequiredError="Informe o nome completo do administrador." Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12" sm="5">
+        <MudTextField @bind-Value="Admin.Username" T="string" Label="Login" MaxLength="50" Required="true" RequiredError="Informe o usuário do administrador." Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12">
+        <MudTextField @bind-Value="Admin.Email" T="string" Label="E-mail" HelperText="O administrador recebe o link de confirmação neste endereço." InputType="InputType.Email" MaxLength="@EmailPolicy.MaxLength" Required="true" RequiredError="@EmailPolicy.RequiredMessage" Validation="@(new Func<string, string>(ValidateEmail))" Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudTextField @bind-Value="Admin.Password" T="string" Label="Senha" HelperText="@PasswordPolicy.RuleMessage" InputType="InputType.Password" Required="true" RequiredError="A senha é obrigatória!" Validation="@(new Func<string, string>(ValidatePassword))" Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudTextField @bind-Value="confirmPassword" T="string" Label="Confirmar Senha" HelperText="Repita a senha." InputType="InputType.Password" Validation="@(new Func<string, string>(PasswordMatch))" Variant="Variant.Outlined" />
+    </MudItem>
+</MudGrid>
+
+@code {
+
+    #region Properties
+
+    [Parameter, EditorRequired]
+    public CompanyAdminVO Admin { get; set; }
+
+    private string confirmPassword;
+
+    #endregion
+
+    #region Methods
+
+    // Em branco, quem avisa é o Required do campo.
+    private string ValidateEmail(string value)
+        => string.IsNullOrWhiteSpace(value) ? null : EmailPolicy.Validate(value);
+
+    private string ValidatePassword(string value)
+        => string.IsNullOrEmpty(value) ? null : PasswordPolicy.Validate(value);
+
+    private string PasswordMatch(string value)
+        => (Admin.Password ?? "") == (value ?? "") ? null : "As senhas não conferem";
+
+    #endregion
+}
