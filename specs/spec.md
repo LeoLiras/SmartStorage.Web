@@ -245,7 +245,7 @@ movimentação com autor e instante.
   relatórios, IA e alertas
 - RF-37 [feito]: empresa inativa não faz login nem renova sessão, e
   as sessões abertas caem na hora (RF-46)
-- RF-49 [planejado #40]: o administrador geral cria, desativa e
+- RF-49 [feito]: o administrador geral cria, desativa, reativa e
   redefine a senha dos administradores de qualquer empresa, sem ver o estoque,
   as vendas nem os demais usuários dela; assim a empresa cujo único
   administrador saiu não fica sem acesso
