@@ -2463,10 +2463,11 @@ _CNPJ_CT66 = "88899911000143"
 _CNPJ_CT67 = "99911122000105"
 _CNPJ_CT70 = "13141516000106"
 _CNPJ_CT71 = "14151617000112"
+_CNPJ_CT72 = "15161718000137"
 
 
 def _desfaz_empresas_de_teste(admin):
-    """Volta para a empresa padrao o que do CT-59 ao CT-67, no CT-70 e no CT-71 foi posto nas empresas de teste, e so
+    """Volta para a empresa padrao o que do CT-59 ao CT-67 e do CT-70 ao CT-72 foi posto nas empresas de teste, e so
     entao apaga os usuarios e as empresas: produto e prateleira saem depois pela limpeza de
     sempre. O que os usuarios de teste movimentaram ou importaram passa ao administrador do
     roteiro, porque o ledger e a nota nao deixam apagar o autor. O que e unico por empresa nao volta:
@@ -3641,6 +3642,52 @@ def ct71(ctx):
         R.exige(_retrato("[User]") == antes, "as tentativas do geral mudaram a tabela [User]")
         R.nota("empresa %d: administradores %d e %d, usuario comum %d escondido; %d ids alheios tratados como inexistentes"
                % (empresa, outra.usuario, id_segundo, id_comum, por_id))
+    finally:
+        _fecha_outra_empresa(ctx)
+
+
+@caso("CT-72", "Busca de produto pelo codigo de barras")
+def ct72(ctx):
+    def busca(lado, codigo):
+        return lado.api("GET", "/api/storage/products/v1/by-code/%s" % codigo)
+
+    def exige_nao_encontrado(lado, codigo, descricao):
+        status, corpo = busca(lado, codigo)
+        R.exige(status == 400 and _mensagem(corpo) == "Produto não encontrado com o código informado.",
+                "%s nao foi recusado como nao encontrado" % descricao, "HTTP %s: %s" % (status, _mensagem(corpo)))
+
+    try:
+        _, outra = _abre_outra_empresa(ctx, "CT72", _CNPJ_CT72)
+        codigo, desconhecido = _gtin(6), _gtin(7)
+        pid = ctx.cria_produto(10, "CT72")
+        if _define_codigo(ctx, pid, codigo)[0] != 200:
+            raise Erro("pre-condicao falhou: codigo recusado")
+        if _aloca(ctx, pid, ctx.prateleira_a, 4, 2.0) != 200:
+            raise Erro("pre-condicao falhou: alocacao recusada")
+
+        status, produto = busca(ctx, codigo)
+        if R.exige(status == 200 and isinstance(produto, dict) and produto["id"] == pid,
+                   "o codigo nao devolveu o produto dele", "HTTP %s: %s" % (status, _mensagem(produto))):
+            R.exige(produto["codigo"] == codigo, "o produto veio com outro codigo", "%r" % produto["codigo"])
+            R.exige(_saldos_na_api(produto) == (6, 4, 10), "saldos do produto buscado diferentes do banco",
+                    "api (deposito, prateleiras, total) %s" % (_saldos_na_api(produto),))
+
+        exige_nao_encontrado(ctx, desconhecido, "codigo desconhecido")
+        exige_nao_encontrado(ctx, codigo[:-1], "codigo incompleto")
+        # O id nao serve de codigo: a rota da busca por id nao pode responder no lugar desta.
+        exige_nao_encontrado(ctx, pid, "id do produto no lugar do codigo")
+
+        # O codigo so e unico dentro da empresa: cada uma acha o proprio produto, e nunca o da outra.
+        exige_nao_encontrado(outra, codigo, "codigo do produto da outra empresa")
+        alheio = outra.cria_produto(0, "CT72 outra")
+        if _define_codigo(outra, alheio, codigo)[0] != 200:
+            raise Erro("pre-condicao falhou: codigo recusado na outra empresa")
+        for lado, esperado in ((ctx, pid), (outra, alheio)):
+            status, produto = busca(lado, codigo)
+            R.exige(status == 200 and produto["id"] == esperado,
+                    "com o codigo nas duas empresas, veio o produto errado",
+                    "esperado %d, HTTP %s: %s" % (esperado, status, _mensagem(produto)))
+        R.nota("codigo %s: produto %d na padrao e %d na outra empresa" % (codigo, pid, alheio))
     finally:
         _fecha_outra_empresa(ctx)
 

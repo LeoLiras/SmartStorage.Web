@@ -318,9 +318,10 @@ que for abandonada deixa o número sem uso.
 ### Código de barras (#13)
 - D-45: leitura pela câmera com o `BarcodeDetector` do navegador quando
   existe e o `@zxing/browser`, servido do próprio `wwwroot`, como
-  alternativa, por JS interop; a busca é `GET /products/v1?code=` sobre o
-  `ProCodigo` (RF-34). A dependência se justifica porque Safari e Firefox não
-  têm `BarcodeDetector`
+  alternativa, por JS interop; a busca é `GET /products/v1/by-code/{code}`
+  sobre o `ProCodigo`, que devolve um produto só e responde 400 quando a
+  empresa não tem o código (RF-34). A dependência se justifica porque Safari
+  e Firefox não têm `BarcodeDetector`
 
 ### Testes da ReportsAPI e da AIAPI (#36, #27)
 - D-46: projetos `SmartStorage.ReportsAPI.Tests` (criado na #36) e
@@ -420,7 +421,7 @@ Entram ou mudam:
   `MyAccountUpdateVO`, e `pendingEmail` no `UserAccountVO`
 - #39: sai `POST /api/storage/email/v1/new-product`
 - #40: `/api/companies/v1/{companyId}/admins`
-- #13: `?code=` em `GET /api/storage/products/v1`
+- #13: `GET /api/storage/products/v1/by-code/{code}`
 
 Toda rota nova entra no `appsettings.json` e no `appsettings.Docker.json` do
 gateway, na mesma posição, e na coleção do Postman (D-54); rota que muda de

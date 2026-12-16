@@ -111,6 +111,7 @@ public class DestinatariosDoAvisoTests
 
         public List<ProductVO> FindAllProducts() => throw new NotSupportedException();
         public (List<ProductVO> Items, int Total) FindProductsPage(int page, int pageSize, string search) => throw new NotSupportedException();
+        public ProductVO FindProductByCode(string code) => throw new NotSupportedException();
         public ProductVO FindProductById(int id) => throw new NotSupportedException();
         public ProductVO UpdateProduct(int productId, ProductVO product) => throw new NotSupportedException();
         public ProductVO AdjustProductStock(int productId, int newQuantity, string reason) => throw new NotSupportedException();

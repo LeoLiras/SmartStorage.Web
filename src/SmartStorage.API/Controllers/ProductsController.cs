@@ -63,6 +63,13 @@ namespace SmartStorage_API.Controllers
             return Ok(_productService.FindProductById(id));
         }
 
+        [HttpGet("by-code/{code}")]
+        [TypeFilter(typeof(HyperMediaFilter))]
+        public IActionResult FindProductByCode(string code)
+        {
+            return Ok(_productService.FindProductByCode(code));
+        }
+
         [HttpPost]
         [TypeFilter(typeof(HyperMediaFilter))]
         public IActionResult CreateNewProduct([FromBody] ProductVO newProduct)

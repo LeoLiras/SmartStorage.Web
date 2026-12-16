@@ -46,6 +46,11 @@
       "type": "string"
     },
     {
+      "key": "productCode",
+      "value": "7891234567895",
+      "type": "string"
+    },
+    {
       "key": "employeeId",
       "value": "1",
       "type": "string"
@@ -753,13 +758,36 @@
             "description": "Cria o produto e publica na fila o e-mail de produto novo. Atenção: com o .env preenchido, o e-mail é enviado de verdade. O nome não pode repetir; imagem é opcional. No banco do seed, ele nasce com o id da variável newProductId. Papel exigido: qualquer usuário autenticado.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Produto de Exemplo do Postman\",\n  \"descricao\": \"Produto criado pela coleção do Postman.\",\n  \"qntd\": 5,\n  \"minimumStock\": 0,\n  \"volume\": 1.5,\n  \"precoInicial\": 19.90,\n  \"employeeId\": {{employeeId}}\n}",
+              "raw": "{\n  \"name\": \"Produto de Exemplo do Postman\",\n  \"descricao\": \"Produto criado pela coleção do Postman.\",\n  \"qntd\": 5,\n  \"minimumStock\": 0,\n  \"codigo\": \"{{productCode}}\",\n  \"volume\": 1.5,\n  \"precoInicial\": 19.90,\n  \"employeeId\": {{employeeId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar produto por código de barras",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/storage/products/v1/by-code/{{productCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storage",
+                "products",
+                "v1",
+                "by-code",
+                "{{productCode}}"
+              ]
+            },
+            "description": "Devolve o produto da empresa com o código de barras (GTIN) informado, exato. Código que nenhum produto tem responde 400 \"Produto não encontrado com o código informado.\". Aponta para o produto criado pelo exemplo \"Cadastrar produto\", porque os do seed não têm código. Papel exigido: qualquer usuário autenticado."
           },
           "response": []
         },

@@ -77,6 +77,18 @@ namespace SmartStorage_API.Service.Implementations
             return _converter.Parse(product);
         }
 
+        public ProductVO FindProductByCode(string code)
+        {
+            code = code.Trim();
+
+            var product = _context.Products.SingleOrDefault(p => p.ProCodigo == code);
+
+            if (product is null)
+                throw new BusinessException("Produto não encontrado com o código informado.");
+
+            return _converter.Parse(product);
+        }
+
         public ProductVO CreateNewProduct(ProductVO product)
         {
             var productSearch = _context.Products.FirstOrDefault(x => x.ProName == product.Name);

@@ -40,7 +40,7 @@ Três atritos do bUnit 2 com MudBlazor, já resolvidos em `RegistroDeVendaTests`
 Script Python de biblioteca padrão que entra pelo gateway como cliente e confere o banco a cada passo:
 
 ```bash
-python tests/ledger_e2e.py              # os 71 casos, ~9 min
+python tests/ledger_e2e.py              # os 72 casos, ~9 min
 python tests/ledger_e2e.py --caso CT-08 # um caso só
 python tests/ledger_e2e.py --manter     # preserva os produtos criados, para inspeção
 ```
@@ -77,7 +77,7 @@ Cada projeto executável tem seu próprio `UserSecretsId`. Os `appsettings.json`
 
 ### O gateway é a única porta de entrada
 
-O Blazor não conhece o endereço de nenhum serviço — as quatro chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 58 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
+O Blazor não conhece o endereço de nenhum serviço — as quatro chaves `ServiceUrls:*` em `wwwroot/appsettings*.json` apontam todas para o gateway (4480). São 59 rotas em `SmartStorage.APIGateway/appsettings.json` (dev) e `appsettings.Docker.json` (compose, ativado por `ASPNETCORE_ENVIRONMENT: Docker`).
 
 **Os dois arquivos precisam declarar as rotas na mesma ordem.** A configuração JSON do .NET faz merge de arrays por índice, então `appsettings.Docker.json` só sobrescreve corretamente se cada rota estiver na mesma posição e com todos os campos redeclarados. Ao adicionar um endpoint, edite os dois e acrescente a requisição na coleção do Postman (`docs/postman/SmartStorage.postman_collection.json`); rota alterada ou removida muda nos três no mesmo commit, inclusive quando só muda o corpo, a query ou o papel exigido.
 
@@ -91,7 +91,7 @@ Cuidado com as portas: as rotas de **dev** apontam para as portas **HTTPS** dos 
 
 Converter que precisa de dados de outra tabela resolve a lista inteira em lote: o `Parse(List<>)` busca os nomes ou quantidades de todos os itens numa consulta (dicionário por id) e monta cada VO num `Parse` privado, como fazem `ProductConverter`, `SaleConverter` e `EnterConverter`. Consultar dentro do `Parse` de um item faz a listagem crescer em consultas por linha — as vendas faziam 61 consultas para 20 itens.
 
-Listagem paginada é opcional por query string: `GET /sales/v1?page=1&pageSize=10&search=texto` devolve só a página, na ordem mais recente primeiro, e o total no cabeçalho `X-Total-Count` (constantes em `SmartStorage.Shared/VO/Pagination.cs`, `pageSize` até 100). Sem `page` o endpoint devolve a lista inteira como antes — a Home, o roteiro e2e e as telas que montam selects dependem disso. O corpo continua sendo uma lista, então o HATEOAS e o gateway não mudam; o que muda é o CORS, que precisa expor o cabeçalho (`WithExposedHeaders` em `PolicyExtensions`), senão o navegador não o entrega ao Blazor. No front, `ReadApiPageAsync` (em `HttpResponseExtensions`) nos serviços, com `MudTable` e `ServerData` nas tabelas e `MudPagination` na tela de produtos em cards. Usam as telas de vendas, de produtos (`GET /products/v1`, por nome) e de produtos nas prateleiras (#10); `GET /shelf/v1/allocation` paginado só traz entrada com saldo, ordenada por prateleira e produto, enquanto a lista inteira continua incluindo as zeradas.
+Listagem paginada é opcional por query string: `GET /sales/v1?page=1&pageSize=10&search=texto` devolve só a página, na ordem mais recente primeiro, e o total no cabeçalho `X-Total-Count` (constantes em `SmartStorage.Shared/VO/Pagination.cs`, `pageSize` até 100). Sem `page` o endpoint devolve a lista inteira como antes — a Home, o roteiro e2e e as telas que montam selects dependem disso. O corpo continua sendo uma lista, então o HATEOAS e o gateway não mudam; o que muda é o CORS, que precisa expor o cabeçalho (`WithExposedHeaders` em `PolicyExtensions`), senão o navegador não o entrega ao Blazor. No front, `ReadApiPageAsync` (em `HttpResponseExtensions`) nos serviços, com `MudTable` e `ServerData` nas tabelas e `MudPagination` na tela de produtos em cards. Usam as telas de vendas, de produtos (`GET /products/v1`, por nome) e de produtos nas prateleiras (#10); `GET /shelf/v1/allocation` paginado só traz entrada com saldo, ordenada por prateleira e produto, enquanto a lista inteira continua incluindo as zeradas. `GET /products/v1/by-code/{code}` (#13) não é listagem: busca pelo `ProCodigo` exato, devolve um produto só e responde 400 quando a empresa não tem o código.
 
 **Pastas e namespaces divergem.** Os arquivos de negócio vivem em `Business/`, mas o namespace é `SmartStorage_API.Service`. Vários projetos usam `_` no lugar do `.` no namespace (`SmartStorage_API`, `SmartStorage_Shared`). Siga o namespace do arquivo vizinho, não o nome da pasta.
 
