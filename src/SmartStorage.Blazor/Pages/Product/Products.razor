@@ -5,16 +5,18 @@
 @inject NavigationManager nav
 @inject VariablesExtensions app
 @inject ShowDialog ShowDialog
+@inject IDialogService dialogService
 
 <div class="app-toolbar mt-2">
     <MudText Typo="Typo.h5" Class="app-page-title">Produtos em estoque</MudText>
-    <div class="app-toolbar-actions">
+    <div class="app-toolbar-actions app-toolbar-actions-wrap">
         <MudTextField T="string" @bind-Value="searchString" DebounceInterval="400" OnDebounceIntervalElapsed="Search" Placeholder="Pesquisar produto" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Small" Variant="Variant.Outlined" Margin="Margin.Dense" Class="app-search mt-0"></MudTextField>
         @if (selected.Count > 0)
         {
             <MudButton Variant="Variant.Text" Color="Color.Secondary" OnClick="ClearSelection">Limpar seleção</MudButton>
             <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Send" Color="Color.Secondary" OnClick="AllocateSelected">@($"Alocar selecionados ({selected.Count})")</MudButton>
         }
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.QrCodeScanner" Color="Color.Primary" OnClick="ReadBarcode">Ler código</MudButton>
         <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.UploadFile" Color="Color.Primary" Href="product/invoice/import">Importar NF-e</MudButton>
         <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Href="product/insert">Adicionar produto</MudButton>
     </div>
@@ -124,6 +126,25 @@ else
         app.ActualProduct = product;
 
         nav.NavigateTo($"product/edit/{product.Id}");
+    }
+
+    private async Task ReadBarcode()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await dialogService.ShowAsync<BarcodeReaderDialog>("Ler código de barras", options);
+        var result = await dialog.Result;
+
+        if (result is null || result.Canceled || result.Data is not string code)
+            return;
+
+        try
+        {
+            Edit(await productService.GetProductByCode(code));
+        }
+        catch (ApiException ex)
+        {
+            await ShowDialog.ShowDialogAsync($"Erro ao buscar o produto pelo código {code}.\n{ex.Message}", "Erro", state: EDialogStates.Warning);
+        }
     }
 
     private void AllocateToShelf(ProductVO product)

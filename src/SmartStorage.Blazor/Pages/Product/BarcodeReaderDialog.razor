@@ -1,0 +1,18 @@
+<MudDialog Class="app-dialog app-dialog-info">
+    <DialogContent>
+        <BarcodeReader OnRead="@(code => MudDialog.Close(DialogResult.Ok(code)))" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="@(() => MudDialog.Cancel())">Cancelar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    #region Properties
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    #endregion
+}
