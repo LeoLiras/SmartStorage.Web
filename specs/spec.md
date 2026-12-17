@@ -57,7 +57,7 @@ das vendas por IA.
 - Como usuário, quero recuperar minha senha sozinho pelo e-mail
 - Como empresa, quero ver só os meus dados quando outras empresas usam o mesmo
   sistema
-- Como operador, quero ler o código de barras pela câmera [planejado #13]
+- Como operador, quero ler o código de barras pela câmera
 
 ## Fluxo principal
 O caminho da mercadoria, da compra à venda. Cada passo que muda saldo grava a
@@ -234,8 +234,8 @@ movimentação com autor e instante.
   por mês, sem dado pessoal
 
 ### Código de barras (#13)
-- RF-34 [planejado #13]: o operador lê o código de barras pela câmera do
-  dispositivo para localizar o produto
+- RF-34 [feito]: o operador lê o código de barras pela câmera do
+  dispositivo para localizar o produto, e a leitura abre a edição dele
 
 ### Empresas (#28)
 - RF-35 [feito]: cadastro de empresas com nome, CNPJ e situação,
