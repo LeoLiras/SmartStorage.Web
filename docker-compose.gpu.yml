@@ -1,0 +1,12 @@
+# Liga a placa NVIDIA no Ollama. Fica fora do docker-compose.yml porque a reserva
+# impede o container de subir em maquina sem placa. Para usar:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ollama up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

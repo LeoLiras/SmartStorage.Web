@@ -172,6 +172,10 @@ services:
       ConnectionStrings__SqlServerConnection: "Server=sqlserver,1433;Database=SmartStorageWeb.db;User Id=sa;Password=${SQLSERVER_SA_PASSWORD};TrustServerCertificate=True;"
       TokenConfigurations__Secret: ${JWT_SECRET}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      # O Ollama so existe com o profile: docker compose --profile ollama up -d
+      AI__Provider: ${AI_PROVIDER:-Gemini}
+      AI__Ollama__Url: http://ollama:11434
+      AI__Ollama__Model: ${OLLAMA_MODEL:-qwen3:4b-instruct}
     ports:
       - "5103:8080"
     healthcheck: *dotnet-healthcheck
@@ -180,6 +184,45 @@ services:
         condition: service_healthy
       migrator:
         condition: service_completed_successfully
+
+  # Modelo de IA local, alternativa ao Gemini. Fica atras do profile porque ocupa
+  # alguns GB de disco e de memoria; nao publica porta, so a AIAPI fala com ele.
+  ollama:
+    image: ollama/ollama:0.40.23
+    profiles: ["ollama"]
+    environment:
+      # O padrao de 4096 tokens nao cabe as vendas e a resposta, e o Ollama corta
+      # o excesso em silencio, respondendo com base em parte dos dados.
+      OLLAMA_CONTEXT_LENGTH: 8192
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  # Baixa o modelo na primeira subida, aquece e sai, como o migrator. O show evita
+  # o pull quando o modelo ja esta no volume, para o stack subir tambem sem
+  # internet. A pergunta curta existe porque a primeira depois de subir passa de um
+  # minuto carregando o modelo, e o gateway corta a requisicao em 90s.
+  ollama-model:
+    image: ollama/ollama:0.40.23
+    profiles: ["ollama"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama show "$$OLLAMA_MODEL" > /dev/null 2>&1 || ollama pull "$$OLLAMA_MODEL" || exit 1
+        ollama run "$$OLLAMA_MODEL" "Responda apenas: ok" > /dev/null
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
 
   reportsapi:
     image: lelep0/smartstorage-reportsapi:${IMAGE_TAG:-latest}
@@ -242,3 +285,4 @@ services:
 
 volumes:
   sqlserver-data:
+  ollama-data:
