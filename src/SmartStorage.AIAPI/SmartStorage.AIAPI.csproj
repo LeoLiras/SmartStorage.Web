@@ -24,6 +24,9 @@
 
 	<ItemGroup>
 		<PackageReference Include="Google.GenAI" Version="0.12.0" />
+		<!-- Os dois dividem o Microsoft.Extensions.AI.Abstractions. OllamaSharp mais novo leva a uma versão dele
+		     em que a resposta do Google.GenAI 0.12.0 falha com MissingMethodException; subir um pede subir o outro. -->
+		<PackageReference Include="OllamaSharp" Version="5.4.20" />
 		<PackageReference Include="RabbitMQ.Client" Version="6.2.2" />
 	</ItemGroup>
 

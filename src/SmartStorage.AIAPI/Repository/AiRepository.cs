@@ -1,4 +1,4 @@
-﻿using Google.GenAI;
+﻿using Microsoft.Extensions.AI;
 using SmartStorage.AIAPI.Repository.Interfaces;
 using SmartStorage_API.Model.Context;
 using System.Text.Json;
@@ -11,13 +11,16 @@ namespace SmartStorage.AIAPI.Repository
 
         private readonly SmartStorageContext _context;
 
+        private readonly Lazy<IChatClient> _chatClient;
+
         #endregion
 
         #region Construtores
 
-        public AiRepository(SmartStorageContext context)
+        public AiRepository(SmartStorageContext context, Lazy<IChatClient> chatClient)
         {
             _context = context;
+            _chatClient = chatClient;
         }
 
         #endregion
@@ -29,13 +32,9 @@ namespace SmartStorage.AIAPI.Repository
             var salesToPrompt = _context.Sales.OrderByDescending(s => s.SalDateSale).Take(10);
             var json = JsonSerializer.Serialize(salesToPrompt);
 
-            var client = new Client(apiKey: Environment.GetEnvironmentVariable("GOOGLE_API_KEY"));
+            var response = await _chatClient.Value.GetResponseAsync($"{text}: {json}");
 
-            var response = await client.Models.GenerateContentAsync(
-              model: "gemini-2.5-flash", contents: $"{text}: {json}"
-            );
-
-            return response.Candidates?[0].Content?.Parts?[0].Text ?? "";
+            return response.Text;
         }
 
         #endregion

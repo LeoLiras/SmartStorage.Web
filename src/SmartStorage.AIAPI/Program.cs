@@ -1,3 +1,4 @@
+using SmartStorage.AIAPI.Config;
 using SmartStorage.AIAPI.Repository;
 using SmartStorage.AIAPI.Repository.Interfaces;
 using SmartStorage.AIAPI.Utils;
@@ -23,6 +24,7 @@ builder.Services.AddAuthConfiguration(builder.Configuration);
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+builder.Services.AddAiProvider(builder.Configuration);
 builder.Services.AddScoped<IAiRepository, AiRepository>();
 
 var app = builder.Build();
