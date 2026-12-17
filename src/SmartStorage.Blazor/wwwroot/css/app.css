@@ -881,6 +881,16 @@ code {
     color: #9BA3C4;
 }
 
+.app-barcode-reader video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border: 1px solid #243056;
+    border-radius: 8px;
+    background: #0C1224;
+}
+
 .app-form-image {
     aspect-ratio: 4 / 3;
     max-width: 100%;

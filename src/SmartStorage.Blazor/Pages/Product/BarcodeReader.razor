@@ -1,0 +1,122 @@
+@implements IAsyncDisposable
+@inject IJSRuntime js
+
+<div class="app-barcode-reader">
+    @if (error is null)
+    {
+        <video @ref="video" muted playsinline aria-label="Imagem da câmera"></video>
+        <MudText Typo="Typo.caption" Class="app-muted mt-2">Aponte a câmera para o código de barras.</MudText>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@error</MudAlert>
+    }
+</div>
+
+@code {
+
+    #region Properties
+
+    /// <summary>Recebe o código lido. A câmera já está desligada quando ele chega.</summary>
+    [Parameter]
+    public EventCallback<string> OnRead { get; set; }
+
+    private ElementReference video;
+
+    private string error;
+
+    private bool disposed;
+
+    private DotNetObjectReference<BarcodeReader> self;
+
+    private IJSObjectReference module;
+
+    private IJSObjectReference reader;
+
+    #endregion
+
+    #region Methods
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            self = DotNetObjectReference.Create(this);
+            module = await js.InvokeAsync<IJSObjectReference>("import", "./js/barcode-reader.js");
+
+            if (!disposed)
+                reader = await module.InvokeAsync<IJSObjectReference>("createReader", video, self);
+
+            if (disposed)
+            {
+                await Release();
+                return;
+            }
+
+            var failure = await reader.InvokeAsync<string>("start");
+
+            if (failure is not null)
+                ShowError(failure);
+        }
+        catch (JSException)
+        {
+            // O DisposeAsync libera o leitor enquanto o start ainda espera a permissão da câmera.
+            if (!disposed)
+                ShowError(null);
+        }
+    }
+
+    [JSInvokable]
+    public Task OnCodeRead(string code) => disposed ? Task.CompletedTask : InvokeAsync(() => OnRead.InvokeAsync(code));
+
+    [JSInvokable]
+    public Task OnReaderFailed(string failure) => InvokeAsync(() => ShowError(failure));
+
+    private void ShowError(string failure)
+    {
+        if (disposed)
+            return;
+
+        error = failure switch
+        {
+            "InsecureContext" => "A câmera só funciona com o sistema aberto em HTTPS ou em localhost.",
+            "NotAllowedError" => "O navegador não liberou a câmera. Permita o acesso nas configurações do site.",
+            "NotFoundError" => "Nenhuma câmera encontrada neste dispositivo.",
+            _ => "Não foi possível ler pela câmera. Tente novamente."
+        };
+
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+
+        await Release();
+    }
+
+    private async Task Release()
+    {
+        try
+        {
+            if (reader is not null)
+            {
+                await reader.InvokeVoidAsync("stop");
+                await reader.DisposeAsync();
+            }
+
+            if (module is not null)
+                await module.DisposeAsync();
+        }
+        catch (JSException)
+        {
+        }
+
+        self?.Dispose();
+    }
+
+    #endregion
+}
