@@ -47,6 +47,13 @@ namespace SmartStorage.Blazor.Services
             return await response.ReadApiAsync<ProductVO>();
         }
 
+        public async Task<ProductVO> GetProductByCode(string code)
+        {
+            var response = await _client.GetAsync($"{BasePath}/by-code/{Uri.EscapeDataString(code)}");
+
+            return await response.ReadApiAsync<ProductVO>();
+        }
+
         public async Task<ProductVO> CreateProduct(ProductVO product)
         {
             ArgumentNullException.ThrowIfNull(product);

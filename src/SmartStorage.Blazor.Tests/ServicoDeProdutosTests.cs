@@ -56,6 +56,35 @@ public class ServicoDeProdutosTests
         Assert.Equal(8, criado.Id);
     }
 
+    [Theory]
+    [InlineData("7891234567895", "7891234567895")]
+    [InlineData("http://loja/p?id=7", "http%3A%2F%2Floja%2Fp%3Fid%3D7")]
+    public async Task Buscar_por_codigo_manda_o_codigo_na_rota(string codigo, string naRota)
+    {
+        var rota = $"{Produtos}/by-code/{naRota}";
+        var api = new ApiFalsa().Responde(HttpMethod.Get, rota, Produto(7));
+        var servico = new ProductService(api.Cliente());
+
+        var produto = await servico.GetProductByCode(codigo);
+
+        Assert.Equal(7, produto.Id);
+        Assert.Equal((HttpMethod.Get, rota, string.Empty), api.Requisicoes.Single());
+        Assert.Equal(string.Empty, api.Consultas.Single());
+    }
+
+    [Fact]
+    public async Task Codigo_desconhecido_vira_api_exception_com_a_mensagem_da_api()
+    {
+        const string mensagem = "Produto não encontrado com o código informado.";
+        var api = new ApiFalsa().Responde(HttpMethod.Get, $"{Produtos}/by-code/7891234567895", mensagem, HttpStatusCode.BadRequest);
+        var servico = new ProductService(api.Cliente());
+
+        var erro = await Assert.ThrowsAsync<ApiException>(() => servico.GetProductByCode("7891234567895"));
+
+        Assert.Equal(400, erro.StatusCode);
+        Assert.Equal(mensagem, erro.Message);
+    }
+
     [Fact]
     public async Task Resposta_de_erro_vira_api_exception_com_a_mensagem_da_api()
     {
