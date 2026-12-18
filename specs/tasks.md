@@ -518,8 +518,8 @@ Na ordem de implementação do plano. Cada issue é desenvolvida numa
 ### #5 Resumo da IA no PDF (T-05)
 | ID | Status | Tarefa | Origem | Depende de | Concluída quando | Commit |
 |---|---|---|---|---|---|---|
-| T-05.01 | <span style="background:#d1c4e9;color:#4527a0;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">Não iniciada</span> | A ReportsAPI chama a AIAPI pelo endereço interno, repassando o `Authorization` do usuário | RF-31, D-44 | T-27.05, T-36.03 | Teste de unidade com a AIAPI falsa: o cabeçalho é repassado; a chamada tem prazo | |
-| T-05.02 | <span style="background:#ffe0b2;color:#e65100;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">Bloqueada</span> | O PDF traz o resumo da IA; se a IA falhar ou passar do prazo, sai sem ele, com uma linha avisando | RF-31, D-44 | T-05.01 | Teste de unidade dos dois casos; pelo gateway, com a AIAPI parada, o PDF sai com o aviso | |
+| T-05.01 | <span style="background:#2e7d32;color:#fff;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">OK</span> | A ReportsAPI chama a AIAPI pelo endereço interno, repassando o `Authorization` do usuário | RF-31, D-44 | T-27.05, T-36.03 | Teste de unidade com a AIAPI falsa: o cabeçalho é repassado; a chamada tem prazo | `97964e0` |
+| T-05.02 | <span style="background:#d1c4e9;color:#4527a0;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">Não iniciada</span> | O PDF traz o resumo da IA; se a IA falhar ou passar do prazo, sai sem ele, com uma linha avisando | RF-31, D-44 | T-05.01 | Teste de unidade dos dois casos; pelo gateway, com a AIAPI parada, o PDF sai com o aviso | |
 
 ### #13 Código de barras pela câmera (T-13)
 | ID | Status | Tarefa | Origem | Depende de | Concluída quando | Commit |
