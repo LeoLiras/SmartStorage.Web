@@ -513,7 +513,7 @@ Na ordem de implementação do plano. Cada issue é desenvolvida numa
 | T-27.04 | <span style="background:#2e7d32;color:#fff;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">OK</span> | Contexto com as 100 vendas mais recentes em CSV: data, produto, prateleira, quantidade e total líquido | RF-33, D-43 | T-27.01 | Teste de unidade: com 150 vendas, saem as 100 mais recentes; nomes em vez de IDs, total líquido de devolução e nenhuma coluna de colaborador ou dado pessoal | `0bd2037` |
 | T-27.05 | <span style="background:#2e7d32;color:#fff;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">OK</span> | Agregados por produto e por mês calculados em C# no contexto | RF-33, D-43 | T-27.04 | Teste de unidade dos totais | `4ca77cd` |
 | T-27.06 | <span style="background:#2e7d32;color:#fff;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">OK</span> | Erro do Ollama (fora do ar, modelo não baixado) aparece no Insights como os da #18 | RF-32 | T-27.03 | `InsightsTests` cobre o erro, e o erro não vai para o chat | `a94d1de` |
-| T-27.07 | <span style="background:#d1c4e9;color:#4527a0;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">Não iniciada</span> | Documentar o provedor | RF-32 | T-27.06 | README, `CLAUDE.md` e `.env.example` descrevem `AI:Provider` e o profile | |
+| T-27.07 | <span style="background:#2e7d32;color:#fff;padding:1px 8px;border-radius:10px;font-size:0.85em;white-space:nowrap">OK</span> | Documentar o provedor | RF-32 | T-27.06 | README, `CLAUDE.md` e `.env.example` descrevem `AI:Provider` e o profile | `2651d6e` |
 
 ### #5 Resumo da IA no PDF (T-05)
 | ID | Status | Tarefa | Origem | Depende de | Concluída quando | Commit |
