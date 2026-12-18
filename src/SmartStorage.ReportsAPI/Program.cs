@@ -1,6 +1,7 @@
 using Microsoft.IdentityModel.Tokens;
 using QuestPDF.Infrastructure;
 using SmartStorage.Configurations.Config;
+using SmartStorage.ReportsAPI.Config;
 using SmartStorage.ReportsAPI.Repository;
 using SmartStorage.ReportsAPI.Repository.IRepository;
 using SmartStorage.ReportsAPI.Utils;
@@ -27,6 +28,7 @@ builder.Services.AddAuthConfiguration(builder.Configuration);
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+builder.Services.AddAiService(builder.Configuration);
 builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
 

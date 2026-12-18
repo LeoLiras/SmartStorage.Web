@@ -313,7 +313,11 @@ que for abandonada deixa o número sem uso.
 - D-44: a ReportsAPI chama a AIAPI pelo endereço interno, repassando o
   `Authorization` do usuário, para o resumo do PDF (RF-31); se a IA falhar ou
   demorar, o PDF sai sem o resumo e com uma linha avisando. Pela AIAPI, e não
-  direto no provedor, para a integração com a IA ficar num ponto só
+  direto no provedor, para a integração com a IA ficar num ponto só. O prazo
+  da chamada é de 60 segundos, porque o gateway corta o PDF inteiro em 90; e
+  os totais do mês do relatório vão no texto da pergunta, montado pela
+  ReportsAPI, porque o contexto da AIAPI só cobre os últimos 12 meses e não
+  separa os produtos por mês
 
 ### Código de barras (#13)
 - D-45: leitura pela câmera com o `BarcodeDetector` do navegador quando
