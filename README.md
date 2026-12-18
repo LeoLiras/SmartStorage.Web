@@ -97,7 +97,7 @@ O painel gerencial: total vendido por mês, participação de cada produto nas v
 
 ![Chat com a IA](docs/screenshots/ia-chat.jpg)
 
-O chat monta o contexto no servidor, a partir das vendas reais do banco, e manda a pergunta ao Gemini. A chave da API fica na `AIAPI` — o WebAssembly conversa apenas com o endpoint interno.
+O chat monta o contexto no servidor, a partir das vendas reais do banco, e manda a pergunta ao Gemini ou a um modelo local no Ollama. A chave da API fica na `AIAPI` — o WebAssembly conversa apenas com o endpoint interno.
 
 ![Relatório em PDF](docs/screenshots/relatorio-pdf.jpg)
 
@@ -125,7 +125,7 @@ flowchart TB
         AUTH["AuthenticationAPI<br/>JWT + Refresh · :5202"]
         CORE["SmartStorage.API<br/>CRUD + HATEOAS · :5100"]
         REP["ReportsAPI<br/>PDF · Excel · :5105"]
-        AI["AIAPI<br/>Gemini · :5103"]
+        AI["AIAPI<br/>Gemini ou Ollama · :5103"]
         MAIL["EmailAPI<br/>MailKit · :5107"]
     end
 
@@ -173,7 +173,7 @@ Geração de relatórios gerenciais em dois formatos:
 - **PDF** via QuestPDF, incluindo **gráficos renderizados server-side** com ScottPlot (produtos mais vendidos do mês, total de vendas por período)
 
 ### 🤖 AIAPI
-Integração com o **Google Gemini 2.5 Flash**. A interface expõe um chat onde o gestor faz perguntas em linguagem natural sobre as vendas; o serviço monta o contexto a partir dos dados reais do banco e devolve a análise. A chave da API nunca sai do servidor — o WebAssembly conversa apenas com o endpoint interno.
+Integração com o **Google Gemini 2.5 Flash** ou com um modelo local no **Ollama**, escolhido por configuração ([como trocar](#provedor-de-ia)). A interface expõe um chat onde o gestor faz perguntas em linguagem natural sobre as vendas; o serviço monta o contexto a partir dos dados reais do banco e devolve a análise. A chave da API nunca sai do servidor — o WebAssembly conversa apenas com o endpoint interno.
 
 ### ✉️ EmailAPI
 Consumidor RabbitMQ rodando como `BackgroundService`, com uma fila por tipo de mensagem e envio por MailKit. Saem daqui os avisos de produto novo e de estoque mínimo e os e-mails de conta: a confirmação do endereço, o link de "Esqueci minha senha" e o aviso de senha alterada.
@@ -226,7 +226,7 @@ cp .env.example .env      # preencha as variáveis — o arquivo vem com os camp
 docker compose up -d
 ```
 
-> A senha do SQL Server precisa satisfazer a política de senha forte: mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo. A `GOOGLE_API_KEY` é opcional — sem ela tudo funciona, exceto a análise por IA.
+> A senha do SQL Server precisa satisfazer a política de senha forte: mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo. A `GOOGLE_API_KEY` é opcional — sem ela tudo funciona, exceto a análise por IA, que também pode usar um [modelo local](#provedor-de-ia).
 
 Cerca de 20 segundos depois, o sistema está no ar em **http://localhost:5000**.
 
@@ -254,6 +254,30 @@ Os avisos de produto novo e de estoque mínimo vão para os administradores ativ
 
 Depois de mudar o `.env`, recrie os dois serviços que leem essas variáveis: `docker compose up -d --force-recreate emailapi authenticationapi`.
 
+### Provedor de IA
+
+O chat do Insights usa o **Gemini** por padrão, com a `GOOGLE_API_KEY`. A alternativa é o **Ollama**, que roda o modelo na própria máquina, sem chave, sem cota e sem enviar as vendas para fora. Ele fica atrás de um profile do compose, para não subir sem ser pedido. Para usá-lo, defina `AI_PROVIDER=Ollama` no `.env` e rode:
+
+```bash
+docker compose --profile ollama up -d
+```
+
+Na primeira vez, o container `ollama-model` baixa o modelo, que ocupa alguns GB e fica guardado num volume; acompanhe com `docker compose --profile ollama logs -f ollama-model`. Enquanto o download não termina, o chat avisa que o modelo não foi baixado.
+
+| Variável do `.env` | Para que serve |
+|---|---|
+| `AI_PROVIDER` | `Gemini` ou `Ollama` (`AI:Provider`). Vazia, usa o Gemini; outro valor impede a AIAPI de subir |
+| `GOOGLE_API_KEY` | Chave do Gemini. Com o Ollama pode ficar vazia |
+| `OLLAMA_MODEL` | Modelo do Ollama (`AI:Ollama:Model`). Vazia, usa `qwen3:4b-instruct` |
+
+O modelo local ocupa de 2 a 6 GB de memória e, sem placa de vídeo, responde mais devagar que o Gemini. Prefira um modelo que não raciocine antes de responder, porque o gateway corta a requisição em 90 segundos. Com placa NVIDIA, acrescente o arquivo que a liga:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ollama up -d
+```
+
+Para voltar ao Gemini, apague o valor de `AI_PROVIDER` e rode `docker compose up -d`; para liberar a memória do modelo, `docker compose --profile ollama stop ollama`.
+
 <details>
 <summary><b>Rodando fora do Docker (Visual Studio / <code>dotnet run</code>)</b></summary>
 
@@ -268,6 +292,8 @@ dotnet user-secrets set "TokenConfigurations:Secret" "<segredo do JWT>" -p Smart
 O mesmo para `SmartStorage.AIAPI`, `SmartStorage.AuthenticationAPI` e `SmartStorage.ReportsAPI`. O `SmartStorage.EmailAPI` usa `TokenConfigurations:Secret`, `Email:Username` e `Email:Password`. O segredo do JWT precisa ser **o mesmo em todos** — é ele que assina e valida os tokens.
 
 Fora do Docker, a EmailAPI envia pelo Gmail, e não pelo Mailpit. Para usar o Mailpit do compose, publique a porta SMTP dele (1025) e defina `Email:Provedor` como `localhost` e `Email:Porta` como `1025` nos user secrets. Os links dos e-mails usam o `Frontend:BaseUrl` do `appsettings.Shared.json`, que aponta para `https://localhost:5000`.
+
+A `SmartStorage.AIAPI` lê a chave do Gemini da variável de ambiente `GOOGLE_API_KEY`, e não dos user secrets. Para usar o Ollama instalado na máquina, defina nos user secrets dela `AI:Provider` como `Ollama` e `AI:Ollama:Model` com um modelo já baixado; o endereço padrão é `http://localhost:11434` (`AI:Ollama:Url`). Suba o Ollama com `OLLAMA_CONTEXT_LENGTH=8192`, como no compose, porque um contexto menor corta as vendas sem avisar.
 
 No Docker nada disso é necessário: o compose injeta tudo por variável de ambiente a partir do `.env`.
 
@@ -333,7 +359,7 @@ O `build` e o `push` do compose usam o nome declarado em `image:` de cada servi�
 | **Mensageria** | RabbitMQ |
 | **Autenticação** | JWT Bearer, refresh tokens, autorização por papel |
 | **Relatórios** | QuestPDF, ClosedXML, ScottPlot |
-| **IA** | Google Gemini 2.5 Flash |
+| **IA** | Google Gemini 2.5 Flash, Ollama, Microsoft.Extensions.AI |
 | **E-mail** | MailKit |
 | **Infra** | Docker, Docker Compose, nginx |
 | **Documentação** | Swagger / OpenAPI |
@@ -345,6 +371,7 @@ O `build` e o `push` do compose usam o nome declarado em `image:` de cada servi�
 ```
 SmartStorage.Web/
 ├── docker-compose.yml              # orquestração dos 11 containers
+├── docker-compose.gpu.yml          # liga a placa NVIDIA no Ollama
 ├── .env.example                    # modelo das variáveis de ambiente
 ├── docs/screenshots/               # telas usadas neste README
 ├── docs/postman/                   # coleção e ambientes do Postman

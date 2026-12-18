@@ -1839,7 +1839,7 @@
                 "analyse-sales"
               ]
             },
-            "description": "Envia a pergunta, as 100 vendas mais recentes e os totais por produto e por mês dos últimos 12 meses ao Gemini e devolve o texto da resposta. A pergunta é obrigatória, e o serviço precisa da GOOGLE_API_KEY. Papel exigido: qualquer usuário autenticado.",
+            "description": "Envia a pergunta, as 100 vendas mais recentes e os totais por produto e por mês dos últimos 12 meses ao provedor de IA e devolve o texto da resposta. A pergunta é obrigatória, e o serviço precisa da GOOGLE_API_KEY ou, com AI_PROVIDER=Ollama, do Ollama no ar. Papel exigido: qualquer usuário autenticado.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"aiQuestion\": \"Qual foi o produto mais vendido?\"\n}",

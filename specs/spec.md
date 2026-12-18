@@ -216,7 +216,7 @@ movimentação com autor e instante.
 - RF-50 [feito]: o gestor escolhe o mês e o ano do relatório, com o mês
   corrente como padrão, para tirar o fechamento depois que o mês acabou
 - RF-30 [feito]: tela de Insights com gráficos e um chat que responde
-  perguntas sobre as 100 vendas mais recentes pelo Gemini
+  perguntas sobre as 100 vendas mais recentes pelo provedor de IA (RF-32)
 - RF-51 [feito]: o Insights é um dashboard do mês escolhido, com
   indicadores (faturamento e variação sobre o mês anterior, unidades, ticket
   médio, valor do estoque a custo médio, produtos abaixo do mínimo e ocupação
@@ -227,7 +227,7 @@ movimentação com autor e instante.
   dashboard mostra a margem bruta do mês sobre as vendas com custo, dizendo
   quantas ficaram de fora
 - RF-31 [planejado #5]: o PDF inclui um resumo das vendas escrito pela IA
-- RF-32 [planejado #27]: o provedor de IA é escolhido por configuração entre
+- RF-32 [feito]: o provedor de IA é escolhido por configuração entre
   Gemini e um modelo local no Ollama
 - RF-33 [feito]: a IA recebe as 100 vendas mais recentes, com nomes de
   produto e prateleira em vez de IDs, e agregados já calculados por produto e
