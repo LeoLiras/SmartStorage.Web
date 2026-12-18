@@ -5,8 +5,10 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using ScottPlot;
 using SmartStorage.ReportsAPI.Repository.IRepository;
+using SmartStorage.ReportsAPI.Services.IServices;
 using SmartStorage.Shared.Validation;
 using SmartStorage_API.Model.Context;
+using SmartStorage_Shared.Model;
 using System.Globalization;
 
 namespace SmartStorage.ReportsAPI.Repository
@@ -17,13 +19,19 @@ namespace SmartStorage.ReportsAPI.Repository
 
         private readonly SmartStorageContext _context;
 
+        private readonly IAiService _aiService;
+
+        private readonly ILogger<ReportRepository> _logger;
+
         #endregion
 
         #region Constructors
 
-        public ReportRepository(SmartStorageContext context)
+        public ReportRepository(SmartStorageContext context, IAiService aiService, ILogger<ReportRepository> logger)
         {
             _context = context;
+            _aiService = aiService;
+            _logger = logger;
         }
 
         #endregion
@@ -99,13 +107,22 @@ namespace SmartStorage.ReportsAPI.Repository
             if (!sales.Any())
                 throw new BusinessException(ReportPeriod.NoSalesMessage(year, month));
 
+            var yearSales = _context.Sales
+                .MonthlyTotals(year)
+                .ToList();
+
+            var summary = await ReportSummary.Generate(_aiService, _logger, sales, year, month);
+
+            return BuildPdf(sales, yearSales, summary);
+        }
+
+        public static byte[] BuildPdf(List<Sale> sales, List<MonthTotal> yearSales, string? summary)
+        {
             //Table grade
             Func<IContainer, IContainer> cellStyle = c =>
                 c.Border(1)
                 .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
                 .Padding(5);
-
-            //var reportAi = await AnalyseAI("Faça um resumo das minhas vendas em texto corrente (somente um texto normal, sem tópicos ou tabelas), para que eu coloque no meu relatório. Apenas me dê o resumo, sem saudações. Não cite lucro bruto total ou qualquer valor que seja igual a R$ 0.0.");
 
             //============================= Chart: Most saled in the month =============================
 
@@ -143,10 +160,6 @@ namespace SmartStorage.ReportsAPI.Repository
             //============================= Chart: Most saled in the month =============================
 
             //============================= Chart: Total Saled =============================
-
-            var yearSales = _context.Sales
-                .MonthlyTotals(year)
-                .ToList();
 
             double[] totals = yearSales.Select(x => (double)x.Total).ToArray();
             double[] months = yearSales.Select(x => (double)(x.Month - 1)).ToArray();
@@ -192,9 +205,13 @@ namespace SmartStorage.ReportsAPI.Repository
 
                             x.Item().AlignLeft().Text($"Emitido em: {DateTime.Now.ToString("F", new CultureInfo("pt-BR"))}");
 
-                            x.Item().PageBreak();
+                            if (summary is not null)
+                            {
+                                x.Item().Text("Resumo do mês, escrito por IA").Bold().FontSize(14);
+                                x.Item().Text(summary).Justify();
+                            }
 
-                            //x.Item().AlignCenter().Text(reportAi);
+                            x.Item().PageBreak();
 
                             x.Item().Image(mostSaledMonthChart).FitWidth();
 

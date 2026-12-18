@@ -1770,7 +1770,7 @@
                 }
               ]
             },
-            "description": "Gera o relatório em PDF do mês corrente, ou do mês e ano informados juntos em month e year. Só um dos dois responde 400 \"Período inválido: informe mês e ano.\", mês fora de 1 a 12 responde 400 \"Mês inválido: informe de 1 a 12.\", e mês sem vendas responde 400 \"Não há vendas em MM/AAAA.\". Papel exigido: qualquer usuário autenticado."
+            "description": "Gera o relatório em PDF do mês corrente, ou do mês e ano informados juntos em month e year. Traz um resumo do mês escrito pela IA; se ela falhar ou passar de 60 segundos, o PDF sai sem ele. Só um dos dois responde 400 \"Período inválido: informe mês e ano.\", mês fora de 1 a 12 responde 400 \"Mês inválido: informe de 1 a 12.\", e mês sem vendas responde 400 \"Não há vendas em MM/AAAA.\". Papel exigido: qualquer usuário autenticado."
           },
           "response": []
         },

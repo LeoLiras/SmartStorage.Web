@@ -312,8 +312,8 @@ que for abandonada deixa o número sem uso.
   colaborador nem de outro dado pessoal, como manda a constituição
 - D-44: a ReportsAPI chama a AIAPI pelo endereço interno, repassando o
   `Authorization` do usuário, para o resumo do PDF (RF-31); se a IA falhar ou
-  demorar, o PDF sai sem o resumo e com uma linha avisando. Pela AIAPI, e não
-  direto no provedor, para a integração com a IA ficar num ponto só. O prazo
+  demorar, o PDF sai sem o resumo e sem aviso, só com a falha no log. Pela
+  AIAPI, e não direto no provedor, para a integração ficar num ponto só. O prazo
   da chamada é de 60 segundos, porque o gateway corta o PDF inteiro em 90; e
   os totais do mês do relatório vão no texto da pergunta, montado pela
   ReportsAPI, porque o contexto da AIAPI só cobre os últimos 12 meses e não

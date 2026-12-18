@@ -226,7 +226,7 @@ movimentação com autor e instante.
 - RF-52 [feito]: a venda guarda o custo do produto no momento, e o
   dashboard mostra a margem bruta do mês sobre as vendas com custo, dizendo
   quantas ficaram de fora
-- RF-31 [planejado #5]: o PDF inclui um resumo das vendas escrito pela IA
+- RF-31 [feito]: o PDF inclui um resumo das vendas do mês escrito pela IA
 - RF-32 [feito]: o provedor de IA é escolhido por configuração entre
   Gemini e um modelo local no Ollama
 - RF-33 [feito]: a IA recebe as 100 vendas mais recentes, com nomes de
@@ -516,8 +516,9 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
   genérico (RF-32)
 - ReportsAPI fora do ar: o Insights mostra o aviso e libera o botão de
   exportar
-- IA fora do ar ou lenta ao gerar o PDF [planejado #5]: o PDF sai sem o resumo,
-  com uma linha avisando, em vez de falhar o relatório inteiro (RF-31)
+- IA fora do ar ou sem responder em 60 segundos ao gerar o PDF: o PDF sai sem
+  o resumo e sem aviso, em vez de falhar o relatório inteiro, e a falha vai
+  para o log (RF-31)
 - Cadastro de produto com o RabbitMQ fora do ar: hoje responde erro com o
   produto já gravado (ver as lacunas abaixo)
 - Banco ainda aplicando migrations: os serviços não sobem até o `migrator`

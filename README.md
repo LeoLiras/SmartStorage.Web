@@ -101,7 +101,7 @@ O chat monta o contexto no servidor, a partir das vendas reais do banco, e manda
 
 ![Relatório em PDF](docs/screenshots/relatorio-pdf.jpg)
 
-O relatório em PDF sai da `ReportsAPI` pelo QuestPDF, com os gráficos rasterizados no servidor pelo ScottPlot. A mesma tela exporta a versão em Excel, montada com ClosedXML.
+O relatório em PDF sai da `ReportsAPI` pelo QuestPDF, com os gráficos rasterizados no servidor pelo ScottPlot e um resumo do mês escrito pela IA; sem ela, sai só sem o resumo. A mesma tela exporta a versão em Excel, montada com ClosedXML.
 
 ### Conta
 
