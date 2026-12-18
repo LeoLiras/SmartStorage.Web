@@ -509,6 +509,11 @@ que o usuário já preencheu. As exceções estão descritas em cada caso.
   sai e a falha só é registrada em log, como na RN-29 (RF-48)
 - Chave do Gemini ausente, cota esgotada ou AIAPI fora do ar: o Insights
   mostra o aviso, para o carregamento e não põe o erro no chat
+- Falha conhecida do provedor de IA: 400 com a causa, "O serviço de IA está
+  fora do ar.", "O modelo de IA não foi baixado.", "A chave do Gemini não está
+  configurada ou é inválida." ou "O limite de uso do Gemini foi atingido.
+  Tente mais tarde.", e o detalhe no log; qualquer outra responde o 500
+  genérico (RF-32)
 - ReportsAPI fora do ar: o Insights mostra o aviso e libera o botão de
   exportar
 - IA fora do ar ou lenta ao gerar o PDF [planejado #5]: o PDF sai sem o resumo,

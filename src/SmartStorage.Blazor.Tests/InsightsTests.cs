@@ -100,6 +100,12 @@ public class InsightsTests : BunitContext, IAsyncLifetime
             .Select(c => (string)c.GetArguments()[0]!)
             .ToList();
 
+    private List<string> TextosDosDialogos()
+        => _dialogo.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(IDialogService.ShowAsync))
+            .Select(c => (string)((DialogParameters)c.GetArguments()[1]!)["ContentText"]!)
+            .ToList();
+
     [Fact]
     public void Ao_abrir_pede_o_dashboard_do_mes_corrente_sem_baixar_as_vendas()
     {
@@ -292,17 +298,22 @@ public class InsightsTests : BunitContext, IAsyncLifetime
         Assert.Empty(cut.FindAll(".app-busy"));
     }
 
-    [Fact]
-    public void Erro_da_ia_nao_aparece_como_resposta_no_chat()
+    [Theory]
+    [InlineData("O serviço de IA está fora do ar.", HttpStatusCode.BadRequest)]
+    [InlineData("O modelo de IA não foi baixado.", HttpStatusCode.BadRequest)]
+    [InlineData("A chave do Gemini não está configurada ou é inválida.", HttpStatusCode.BadRequest)]
+    [InlineData("Erro inesperado. Tente novamente.", HttpStatusCode.InternalServerError)]
+    public void Erro_da_ia_vai_para_o_aviso_e_nao_para_o_chat(string mensagem, HttpStatusCode status)
     {
-        Monta().Responde(HttpMethod.Post, "api/storage/ai/v1/analyse-sales", "Chave do Gemini ausente", HttpStatusCode.BadRequest);
+        Monta().Responde(HttpMethod.Post, "api/storage/ai/v1/analyse-sales", mensagem, status);
         var cut = RenderizaInsights();
 
         cut.FindComponent<MudTextField<string>>().Find("input").Change("Qual produto vendeu mais?");
         cut.FindComponent<MudIconButton>().Find("button").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(new[] { "Erro" }, TitulosDosDialogos()));
-        Assert.DoesNotContain("Chave do Gemini ausente", cut.Markup);
+        Assert.Contains(mensagem, TextosDosDialogos().Single());
+        Assert.DoesNotContain(mensagem, cut.Markup);
         Assert.Empty(cut.FindAll(".app-busy"));
     }
 

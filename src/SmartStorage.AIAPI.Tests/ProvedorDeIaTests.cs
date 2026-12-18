@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OllamaSharp;
 using SmartStorage.AIAPI.Config;
+using SmartStorage.Shared.Validation;
 
 namespace SmartStorage.AIAPI.Tests;
 
@@ -27,7 +28,7 @@ public class ProvedorDeIaTests : IDisposable
             })
             .Build();
 
-        return new ServiceCollection().AddAiProvider(configuracao).BuildServiceProvider();
+        return new ServiceCollection().AddLogging().AddAiProvider(configuracao).BuildServiceProvider();
     }
 
     private static ChatClientMetadata Dados(IChatClient cliente) => cliente.GetService<ChatClientMetadata>();
@@ -43,7 +44,7 @@ public class ProvedorDeIaTests : IDisposable
 
         var cliente = servicos.GetRequiredService<Lazy<IChatClient>>().Value;
 
-        Assert.IsNotType<OllamaApiClient>(cliente);
+        Assert.Null(cliente.GetService<OllamaApiClient>());
         Assert.Equal("gemini-2.5-flash", Dados(cliente).DefaultModelId);
     }
 
@@ -56,7 +57,7 @@ public class ProvedorDeIaTests : IDisposable
 
         var cliente = servicos.GetRequiredService<Lazy<IChatClient>>().Value;
 
-        Assert.IsType<OllamaApiClient>(cliente);
+        Assert.NotNull(cliente.GetService<OllamaApiClient>());
         Assert.Equal("qwen3:4b", Dados(cliente).DefaultModelId);
         Assert.Equal(new Uri("http://ollama:11434"), Dados(cliente).ProviderUri);
     }
@@ -81,14 +82,19 @@ public class ProvedorDeIaTests : IDisposable
     }
 
     // A chave é opcional: sem ela o serviço sobe, e só a pergunta à IA falha.
-    [Fact]
-    public void Gemini_sem_chave_so_falha_quando_a_ia_e_usada()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Gemini_sem_chave_so_falha_quando_a_ia_e_usada(string chave)
     {
-        Environment.SetEnvironmentVariable(Chave, null);
+        Environment.SetEnvironmentVariable(Chave, chave);
 
         using var servicos = Monta("Gemini");
         var cliente = servicos.GetRequiredService<Lazy<IChatClient>>();
 
-        Assert.Throws<ArgumentException>(() => cliente.Value);
+        var erro = Assert.Throws<BusinessException>(() => cliente.Value);
+
+        Assert.Equal("A chave do Gemini não está configurada ou é inválida.", erro.Message);
     }
 }

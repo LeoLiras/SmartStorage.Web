@@ -1,6 +1,7 @@
 using Google.GenAI;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
+using SmartStorage.Shared.Validation;
 
 namespace SmartStorage.AIAPI.Config
 {
@@ -13,9 +14,13 @@ namespace SmartStorage.AIAPI.Config
             var provider = configuration["AI:Provider"];
 
             if (string.IsNullOrWhiteSpace(provider) || provider.Equals("Gemini", StringComparison.OrdinalIgnoreCase))
-                services.AddSingleton(_ => CreateGemini());
+                services.AddSingleton(sp => WithFailureMessages(sp, CreateGemini()));
             else if (provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
-                services.AddSingleton(CreateOllama(configuration));
+            {
+                // Fora do lambda, para a configuração errada derrubar o startup.
+                var ollama = CreateOllama(configuration);
+                services.AddSingleton(sp => WithFailureMessages(sp, ollama));
+            }
             else
                 throw new InvalidOperationException($"AI:Provider inválido: \"{provider}\". Use Gemini ou Ollama.");
 
@@ -26,8 +31,18 @@ namespace SmartStorage.AIAPI.Config
             return services;
         }
 
+        private static IChatClient WithFailureMessages(IServiceProvider services, IChatClient client)
+            => new AiFailureChatClient(client, services.GetRequiredService<ILogger<AiFailureChatClient>>());
+
         private static IChatClient CreateGemini()
-            => new Client(apiKey: Environment.GetEnvironmentVariable("GOOGLE_API_KEY")).AsIChatClient(GeminiModel);
+        {
+            var key = Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
+
+            if (string.IsNullOrWhiteSpace(key))
+                throw new BusinessException(AiFailureChatClient.GeminiKeyMessage);
+
+            return new Client(apiKey: key).AsIChatClient(GeminiModel);
+        }
 
         private static IChatClient CreateOllama(IConfiguration configuration)
         {
