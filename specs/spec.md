@@ -229,10 +229,12 @@ movimentação com autor e instante.
 - RF-31 [planejado #5]: o PDF inclui um resumo das vendas escrito pela IA
 - RF-32 [planejado #27]: o provedor de IA é escolhido por configuração entre
   Gemini e um modelo local no Ollama
-- RF-33 [planejado #27]: a IA recebe as 100 vendas mais recentes, com nomes de
+- RF-33 [feito]: a IA recebe as 100 vendas mais recentes, com nomes de
   produto e prateleira em vez de IDs, e agregados já calculados por produto e
-  por mês, sem dado pessoal; quantidade e total são líquidos de devolução, e a
-  venda totalmente devolvida fica fora, como na listagem (RN-21)
+  por mês, sem dado pessoal; os agregados somam o mês corrente e os 11
+  anteriores, com os 30 produtos de maior faturamento e o resto somado em
+  "Outros"; quantidade e total são líquidos de devolução, e a venda totalmente
+  devolvida fica fora, como na listagem (RN-21)
 
 ### Código de barras (#13)
 - RF-34 [feito]: o operador lê o código de barras pela câmera do

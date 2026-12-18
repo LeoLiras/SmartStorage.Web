@@ -29,10 +29,12 @@ namespace SmartStorage.AIAPI.Repository
 
         public async Task<string> CallAISales(string text)
         {
-            var sales = await _context.Sales.MostRecent().ToListAsync();
+            var today = DateTime.Now;
+            var mostRecent = await _context.Sales.MostRecent().ToListAsync();
+            var totalsPeriod = await _context.Sales.InTotalsPeriod(today).ToListAsync();
 
             var response = await _chatClient.Value.GetResponseAsync(
-                $"{text}\n\nVendas mais recentes, em CSV, líquidas de devolução:\n{SalesContext.ToCsv(sales)}");
+                $"{text}\n\n{SalesContext.Build(mostRecent, totalsPeriod, today)}");
 
             return response.Text;
         }
