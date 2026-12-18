@@ -1,7 +1,7 @@
-﻿using Microsoft.Extensions.AI;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using SmartStorage.AIAPI.Repository.Interfaces;
 using SmartStorage_API.Model.Context;
-using System.Text.Json;
 
 namespace SmartStorage.AIAPI.Repository
 {
@@ -29,10 +29,10 @@ namespace SmartStorage.AIAPI.Repository
 
         public async Task<string> CallAISales(string text)
         {
-            var salesToPrompt = _context.Sales.OrderByDescending(s => s.SalDateSale).Take(10);
-            var json = JsonSerializer.Serialize(salesToPrompt);
+            var sales = await _context.Sales.MostRecent().ToListAsync();
 
-            var response = await _chatClient.Value.GetResponseAsync($"{text}: {json}");
+            var response = await _chatClient.Value.GetResponseAsync(
+                $"{text}\n\nVendas mais recentes, em CSV, líquidas de devolução:\n{SalesContext.ToCsv(sales)}");
 
             return response.Text;
         }

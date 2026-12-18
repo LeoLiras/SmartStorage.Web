@@ -1839,7 +1839,7 @@
                 "analyse-sales"
               ]
             },
-            "description": "Envia a pergunta e as 10 vendas mais recentes ao Gemini e devolve o texto da resposta. A pergunta é obrigatória, e o serviço precisa da GOOGLE_API_KEY. Papel exigido: qualquer usuário autenticado.",
+            "description": "Envia a pergunta e as 100 vendas mais recentes ao Gemini e devolve o texto da resposta. A pergunta é obrigatória, e o serviço precisa da GOOGLE_API_KEY. Papel exigido: qualquer usuário autenticado.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"aiQuestion\": \"Qual foi o produto mais vendido?\"\n}",
