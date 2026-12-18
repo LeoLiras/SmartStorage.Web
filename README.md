@@ -270,11 +270,13 @@ Na primeira vez, o container `ollama-model` baixa o modelo, que ocupa alguns GB 
 | `GOOGLE_API_KEY` | Chave do Gemini. Com o Ollama pode ficar vazia |
 | `OLLAMA_MODEL` | Modelo do Ollama (`AI:Ollama:Model`). Vazia, usa `qwen3:4b-instruct` |
 
-O modelo local ocupa de 2 a 6 GB de memória e, sem placa de vídeo, responde mais devagar que o Gemini. Prefira um modelo que não raciocine antes de responder, porque o gateway corta a requisição em 90 segundos. Com placa NVIDIA, acrescente o arquivo que a liga:
+O modelo local ocupa de 2 a 6 GB de memória e, na prática, precisa de placa de vídeo: o gateway corta a requisição em 90 segundos, e só em CPU a leitura das vendas já leva uns 2 minutos, então o chat falha e o PDF sai sem o resumo. Com placa NVIDIA, suba com o arquivo que a liga:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ollama up -d
 ```
+
+Numa RTX 3050, as respostas levaram de 11 a 33 segundos. As primeiras perguntas depois de subir ainda podem estourar o prazo, enquanto o modelo carrega; espere um pouco e tente de novo. Prefira um modelo que não raciocine antes de responder, porque o raciocínio também conta no prazo.
 
 Para voltar ao Gemini, apague o valor de `AI_PROVIDER` e rode `docker compose up -d`; para liberar a memória do modelo, `docker compose --profile ollama stop ollama`.
 
